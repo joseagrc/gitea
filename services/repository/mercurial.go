@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,12 +40,17 @@ func cloneMercurialRepo(ctx context.Context, remoteURL string, repo *repo.Reposi
 	if err := runMercurial(ctx, hg, env, timeout, "clone", "--noupdate", remoteURL, hgRepo); err != nil {
 		return fmt.Errorf("Mercurial clone failed: %w", err)
 	}
-	if _, _, err := gitcmd.NewCommand("init").AddOptionValues("--bare", gitRepo).RunStdString(ctx); err != nil {
+	if _, _, err := gitcmd.NewCommand("init").AddDynamicArguments(gitRepo).RunStdString(ctx); err != nil {
 		return fmt.Errorf("initialize temporary Git repository: %w", err)
 	}
-
-	gitURL := (&url.URL{Scheme: "git+file", Path: gitRepo}).String()
-	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "push", gitURL); err != nil {
+	// hg-git exports Mercurial changesets through bookmarks. A temporary
+	// bookmark also makes the conversion work with a local Git destination;
+	// pushing directly to a bare repository is not supported by all hg-git
+	// versions.
+	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "bookmark", "--force", "gitea"); err != nil {
+		return fmt.Errorf("create Mercurial conversion bookmark: %w", err)
+	}
+	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "push", gitRepo); err != nil {
 		return fmt.Errorf("Mercurial-to-Git conversion failed (hg-git is required): %w", err)
 	}
 	if err := git.CloneExternalRepo(ctx, gitRepo, repo, git.CloneRepoOptions{
