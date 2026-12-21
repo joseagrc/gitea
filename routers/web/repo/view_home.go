@@ -426,6 +426,10 @@ func prepareRepoViewContent(ctx *context.Context, refTypeNameSubURL string) {
 
 // Home render repository home page
 func Home(ctx *context.Context) {
+	if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial && ctx.Req.URL.Query().Get("cmd") != "" {
+		MercurialHTTP(ctx)
+		return
+	}
 	if handleRepoHomeFeed(ctx) {
 		return
 	}
