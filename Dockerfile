@@ -68,9 +68,7 @@ RUN apk --no-cache upgrade && apk --no-cache add \
     su-exec \
     gnupg
 
-RUN pip install --break-system-packages --no-cache-dir hg-git && \
-  mkdir -p /etc/mercurial && \
-  printf '[extensions]\nhggit =\n' > /etc/mercurial/hgrc
+RUN pip install --break-system-packages --no-cache-dir hg-git
 
 RUN addgroup \
     -S -g 1000 \

@@ -431,10 +431,7 @@ func Home(ctx *context.Context) {
 			MercurialHTTP(ctx)
 			return
 		}
-		ctx.Data["Title"] = ctx.Repo.Repository.Owner.Name + "/" + ctx.Repo.Repository.Name
-		ctx.Data["MercurialHTTPSCloneURL"] = strings.TrimSuffix(repo_model.ComposeHTTPSCloneURL(ctx, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
-		ctx.Data["MercurialSSHCloneURL"] = strings.TrimSuffix(repo_model.ComposeSSHCloneURI(ctx.Doer, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
-		ctx.HTML(http.StatusOK, tplRepoMercurial)
+		renderMercurialBrowser(ctx)
 		return
 	}
 	if handleRepoHomeFeed(ctx) {

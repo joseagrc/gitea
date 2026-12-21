@@ -1,0 +1,42 @@
+{{template "base/head" .}}
+<div role="main" aria-label="{{.Title}}" class="page-content repository">
+	<div class="ui container">
+		<h1 class="ui header">{{.Title}}</h1>
+		<div class="ui info message">
+			<div class="header">{{ctx.Locale.Tr "repo.mercurial.native_title"}}</div>
+			<p>{{ctx.Locale.Tr "repo.mercurial.native_description"}}</p>
+			<div><a href="{{.MercurialBrowserCloneURL}}">HTTPS: <code>{{.MercurialBrowserCloneURL}}</code></a></div>
+			<div><code>SSH: {{.MercurialBrowserSSHURL}}</code></div>
+		</div>
+		{{with $browser := .MercurialBrowser}}
+		<div class="ui secondary segment">
+			<strong>{{ctx.Locale.Tr "repo.mercurial.revision"}}:</strong> <code>{{$browser.Revision}}</code>
+			{{if $browser.Path}} · <strong>{{ctx.Locale.Tr "repo.mercurial.path"}}:</strong> <code>{{$browser.Path}}</code>{{end}}
+		</div>
+		{{if $browser.File}}
+		<div class="ui segment">
+			<div class="ui top attached secondary menu"><div class="item"><strong>{{$browser.Path}}</strong></div></div>
+			<pre class="ui bottom attached segment" style="overflow:auto; white-space:pre-wrap">{{$browser.Content}}</pre>
+		</div>
+		{{else}}
+		<div class="ui segment">
+			{{if $browser.Path}}<div class="ui breadcrumb"><a class="section" href="{{call $.MercurialBrowserLink $browser.Revision ""}}">{{$.Repository.Name}}</a><span class="divider">/</span><span class="active section">{{$browser.Path}}</span></div>{{end}}
+			<div class="ui relaxed divided list">
+			{{if $browser.Path}}<div class="item"><a href="{{call $.MercurialBrowserLink $browser.Revision ""}}">..</a></div>{{end}}
+			{{range $entry := $browser.Entries}}
+				<div class="item">{{if $entry.IsDir}}📁{{else}}📄{{end}} <a href="{{call $.MercurialBrowserLink $browser.Revision $entry.Path}}">{{$entry.Name}}{{if $entry.IsDir}}/{{end}}</a></div>
+			{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_files"}}</div>{{end}}
+			</div>
+		</div>
+		{{end}}
+		<div class="ui segment">
+			<h2 class="ui header">{{ctx.Locale.Tr "repo.mercurial.history"}}</h2>
+			<div class="ui relaxed divided list">
+			{{range $revision := $browser.History}}
+				<div class="item"><code>{{$revision.Revision}}</code> <strong>{{$revision.Description}}</strong><div class="description">{{$revision.Author}} · {{$revision.Date}} · {{$revision.Branch}}</div></div>
+			{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_history"}}</div>{{end}}
+			</div>
+		</div>
+		{{end}}
+	</div>
+</div>

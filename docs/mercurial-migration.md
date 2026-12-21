@@ -23,6 +23,9 @@ store rather than being flattened into Git.
 ## Docker runtime requirements
 
 The container image must provide Mercurial and the `hg-git` Python extension.
+The extension is loaded explicitly only for Mercurial-to-Git conversion; it is
+not enabled globally because a global hg-git extension can interfere with
+native Mercurial repository discovery.
 For an existing rootless Gitea volume layout, mount the repository data volume
 at both `/var/lib/gitea` and `/data`, mount the custom volume at
 `/data/gitea/custom`, and mount the configuration volume at

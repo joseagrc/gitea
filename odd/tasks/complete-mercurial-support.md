@@ -29,12 +29,18 @@ User exact request: "pueda hacerse un PR con esa mejora y puedes incluir todo el
 Acceptance: All in-scope implementation, tests, docs, migrations, and container/runtime requirements are in this branch with reviewable commits and PR-ready documentation.
 Checks: full applicable test suites, Docker build/runtime checks, migration rollback/readback evidence.
 
+### S6 — Native Mercurial web browsing
+User exact request: "implementalo ya que no tiene sentio no poder ver los archivos ni nada y agregalo en la misma rama en la que se esta trabajando"
+Acceptance: A native Mercurial repository page must expose a web file tree, file contents, and revision history without converting the repository to Git; existing Git routes remain unchanged.
+Checks: Mercurial browser handler tests with temporary repositories, package compile checks, and live authenticated page verification.
+
 ## Tasks
 - T1 (S1): Map Git-only contracts and define backend boundary. Route: delegated exploration. Status: complete. Commit: a0a9bf3.
 - T2 (S2): Add repository backend metadata and migration with safe default Git. Route: inline after map. Status: complete. Commit: 6943f11.
 - T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: complete. Commit: 1220e46, baafb54, caf91ef.
 - T4 (S4): Integrate web/API/import flows and preserve Git path. Route: inline after T2/T3. Status: complete. Commit: f136753, acb4142.
 - T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: complete for the authorized homelab rollout; PR review remains a human delivery decision. Commit: 57a01f0, 03477f0, 9f7aff1, f31f215, acb4142, pending-doc.
+- T6 (S6): Add native Mercurial web file tree, file view, and revision history. Route: inline after focused mapping. Status: in progress. Commit: pending.
 
 ## Log
 L1: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno, tanto para importarlos, mirror o lo que sea y toma en cuenta que puede ser una mejora que puede hacerse a partir de https://github.com/joseagrc/gitea/tree/main para que pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo sin dañar lo que ya el código actual maneja con el protocolo git"
@@ -51,3 +57,4 @@ L11: Runtime smoke tests on the built image verified Mercurial 7.2.6, hg-git 1.3
 L12: Native Mercurial repository pages now avoid Git context/ref resolution and render a dedicated clone/protocol page; the repository assignment middleware skips Git opening, branch syncing, and pull-request setup for Mercurial backends. Package compile checks passed after this change.
 L13: Built and pushed Docker image `joseagrc/gitea:mercurial-native-acb4142` (digest `sha256:097148db7e597277f63e3342a13a5159ed64f44b2ec236cd62cdb862cba02e1c`). Homelab container replacement was not performed because remote Docker/Portainer access became unresponsive during the safe inspection phase.
 L14: Built and pushed the amd64 image `joseagrc/gitea:mercurial-native-acb4142-amd64` (digest `sha256:34017b005918a9e66d54133b0d20171905be9d4fae30a4a9596432b774e3ced1`) and updated the Portainer-managed stack. The running container is compose-managed on this image, serves HTTP 200 externally, reports Gitea version `a6ae945`, and includes Mercurial 7.2.6 plus hg-git 1.3.0. The authenticated migration UI visibly exposes separate native Mercurial and Mercurial-to-Git options.
+L15: User reported that native Mercurial repositories showed only clone instructions. Investigation confirmed this was an intentional landing-page limitation in `templates/repo/mercurial.tmpl`; T6 adds the missing native web browser without changing Git routes.

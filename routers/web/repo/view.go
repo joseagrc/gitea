@@ -48,15 +48,16 @@ import (
 )
 
 const (
-	tplRepoEMPTY       templates.TplName = "repo/empty"
-	tplRepoHome        templates.TplName = "repo/home"
-	tplRepoMercurial   templates.TplName = "repo/mercurial"
-	tplRepoView        templates.TplName = "repo/view"
-	tplRepoViewContent templates.TplName = "repo/view_content"
-	tplRepoViewList    templates.TplName = "repo/view_list"
-	tplWatchers        templates.TplName = "repo/watchers"
-	tplForks           templates.TplName = "repo/forks"
-	tplMigrating       templates.TplName = "repo/migrate/migrating"
+	tplRepoEMPTY            templates.TplName = "repo/empty"
+	tplRepoHome             templates.TplName = "repo/home"
+	tplRepoMercurial        templates.TplName = "repo/mercurial"
+	tplRepoMercurialBrowser templates.TplName = "repo/mercurial_browser"
+	tplRepoView             templates.TplName = "repo/view"
+	tplRepoViewContent      templates.TplName = "repo/view_content"
+	tplRepoViewList         templates.TplName = "repo/view_list"
+	tplWatchers             templates.TplName = "repo/watchers"
+	tplForks                templates.TplName = "repo/forks"
+	tplMigrating            templates.TplName = "repo/migrate/migrating"
 )
 
 type fileInfo struct {

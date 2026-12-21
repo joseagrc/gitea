@@ -10,6 +10,7 @@ import (
 	audit_model "gitea.dev/models/audit"
 	auth_model "gitea.dev/models/auth"
 	"gitea.dev/models/perm"
+	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
 	"gitea.dev/modules/consts"
 	"gitea.dev/modules/git"
@@ -1736,7 +1737,13 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/atom/branch/*", context.RepoRefByType(git.RefTypeBranch), webAuth.AllowBasic, feedEnabled, feed.RenderBranchFeedAtom)
 
 		m.Group("/src", func() {
-			m.Get("", func(ctx *context.Context) { ctx.Redirect(ctx.Repo.RepoLink) }) // there is no "{owner}/{repo}/src" page, so redirect to "{owner}/{repo}" to avoid 404
+			m.Get("", func(ctx *context.Context) {
+				if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial {
+					repo.Home(ctx)
+					return
+				}
+				ctx.Redirect(ctx.Repo.RepoLink)
+			}) // Git has no separate "src" home; native Mercurial uses it for browsing.
 			m.Get("/branch/*", context.RepoRefByType(git.RefTypeBranch), repo.Home)
 			m.Get("/tag/*", context.RepoRefByType(git.RefTypeTag), repo.Home)
 			m.Get("/commit/*", context.RepoRefByType(git.RefTypeCommit), repo.Home)

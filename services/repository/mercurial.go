@@ -50,7 +50,7 @@ func cloneMercurialRepo(ctx context.Context, remoteURL string, repo *repo.Reposi
 	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "bookmark", "--force", "gitea"); err != nil {
 		return fmt.Errorf("create Mercurial conversion bookmark: %w", err)
 	}
-	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "push", gitRepo); err != nil {
+	if err := runMercurial(ctx, hg, env, timeout, "--config", "extensions.hggit=", "--cwd", hgRepo, "push", gitRepo); err != nil {
 		return fmt.Errorf("Mercurial-to-Git conversion failed (hg-git is required): %w", err)
 	}
 	if err := git.CloneExternalRepo(ctx, gitRepo, repo, git.CloneRepoOptions{
@@ -154,6 +154,11 @@ func initMercurialRepository(ctx context.Context, repoPath string) error {
 }
 
 func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {
+	_, err := runMercurialOutput(ctx, executable, env, timeout, args...)
+	return err
+}
+
+func runMercurialOutput(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) ([]byte, error) {
 	cmdCtx := ctx
 	cancel := func() {}
 	if timeout > 0 {
@@ -165,9 +170,9 @@ func runMercurial(ctx context.Context, executable string, env []string, timeout 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		if errors.Is(cmdCtx.Err(), context.DeadlineExceeded) {
-			return context.DeadlineExceeded
+			return nil, context.DeadlineExceeded
 		}
-		return util.SanitizeErrorCredentialURLs(fmt.Errorf("%w: %s", err, string(output)))
+		return nil, util.SanitizeErrorCredentialURLs(fmt.Errorf("%w: %s", err, string(output)))
 	}
-	return nil
+	return output, nil
 }
