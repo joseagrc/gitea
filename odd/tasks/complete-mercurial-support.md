@@ -42,6 +42,7 @@ Checks: Mercurial browser handler tests with temporary repositories, package com
 - T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: complete for the authorized homelab rollout; PR review remains a human delivery decision. Commit: 57a01f0, 03477f0, 9f7aff1, f31f215, acb4142, pending-doc.
 - T6 (S6): Add native Mercurial web file tree, file view, and revision history. Route: inline after focused mapping. Status: complete. Commit: 9011ada, e9f1cce, cd79909.
 - T7 (S6): Close remaining visual parity gaps with Git repository home. Route: inline. Status: complete. Commit: pending.
+- T8 (S6): Reuse Gitea's native repository file-list template and remove Mercurial-specific inline styling. Route: inline. Status: complete. Commit: pending.
 
 ## Log
 L1: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno, tanto para importarlos, mirror o lo que sea y toma en cuenta que puede ser una mejora que puede hacerse a partir de https://github.com/joseagrc/gitea/tree/main para que pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo sin dañar lo que ya el código actual maneja con el protocolo git"
@@ -68,3 +69,4 @@ L19: 2026-12-21: Final visual-parity pass against `dgii-ecf-engine`: Mercurial n
 
 L20: 2026-12-21: User authorized implementation of the remaining visual parity fixes after evaluation showed zero commits, incorrect default branch, Mercurial-only mirror/badge text, missing commit metadata, non-identical README chrome, and incorrect Git size label.
 L21: 2026-12-21: Replaced the slow Mercurial ancestors query with bounded history and tip-revision counting (112,988 commits), added commit hash/author/date metadata, aligned README and sidebar chrome with Git, hid Mercurial-only badge/mirror text, and deployed image `joseagrc/gitea:mercurial-native-ui-identical-6` (digest `sha256:59ef0fd3dbd629c11436e86486428def73495028740bef8be4a248e94d079bde`).
+L22: 2026-12-21: Reused `templates/repo/view_list.tmpl` for native Mercurial entries, removed the duplicated custom file-list markup, and replaced the inline file-view style with Gitea's native `file-view-container` classes. Built and deployed amd64 image `joseagrc/gitea:mercurial-native-ui-native-template-amd64` (digest `sha256:d40d1ff9f9e26a3c038f2624db1d6e79bb22f4431e83ab6a625004ddb2405769`); container is running with restart 0 and external HTTP 303.
