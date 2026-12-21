@@ -149,7 +149,16 @@ const (
 	RepositoryBroken                                  // repository is in a permanently broken state
 )
 
-// Repository represents a git repository.
+// RepositoryBackend identifies the native version-control backend used by a repository.
+// Git remains the default for backwards compatibility.
+type RepositoryBackend string
+
+const (
+	RepositoryBackendGit       RepositoryBackend = "git"
+	RepositoryBackendMercurial RepositoryBackend = "mercurial"
+)
+
+// Repository represents a repository hosted by Gitea.
 type Repository struct {
 	ID                  int64 `xorm:"pk autoincr"`
 	OwnerID             int64 `xorm:"UNIQUE(s) index"`
@@ -163,6 +172,7 @@ type Repository struct {
 	OriginalURL         string             `xorm:"VARCHAR(2048)"`
 	DefaultBranch       string
 	DefaultWikiBranch   string
+	Backend             RepositoryBackend `xorm:"VARCHAR(16) NOT NULL DEFAULT 'git' INDEX"`
 
 	NumWatches          int
 	NumStars            int
