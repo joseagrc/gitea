@@ -156,7 +156,7 @@ func ServCommand(ctx *context.PrivateContext) {
 		repo.Owner = owner
 		repo.OwnerName = owner.Name
 		results.RepoID = repo.ID
-
+		results.Backend = string(repo.Backend)
 		if repo.IsBeingCreated() {
 			ctx.PrivateUserErrorf(http.StatusForbidden, "Repository is being created, you could retry after it finished")
 			return
@@ -221,6 +221,14 @@ func ServCommand(ctx *context.PrivateContext) {
 	}
 
 	results.UserID = user.ID
+	if repo != nil && repo.Backend == repo_model.RepositoryBackendMercurial {
+		userPerm, permErr := access_model.GetDoerRepoPermission(ctx, repo, user)
+		if permErr != nil {
+			ctx.PrivateInternalErrorf("Unable to get Mercurial permissions for %-v in %-v, error: %v", user, repo, permErr)
+			return
+		}
+		results.CanWrite = userPerm.UnitAccessMode(unitType) >= perm.AccessModeWrite
+	}
 	results.UserName = user.Name
 	if !user.KeepEmailPrivate {
 		results.UserEmail = user.Email
@@ -257,6 +265,7 @@ func ServCommand(ctx *context.PrivateContext) {
 		}
 
 		userMode := userPerm.UnitAccessMode(unitType)
+		results.CanWrite = userMode >= perm.AccessModeWrite
 		if userMode < mode {
 			ctx.PrivateUserErrorf(http.StatusUnauthorized, "User key %d:%s has no %q permission for %s", key.ID, key.Name, modeString, repoLogName)
 			return

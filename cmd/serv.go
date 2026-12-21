@@ -203,10 +203,19 @@ func runServ(ctx context.Context, c *cli.Command) error {
 		return fail(ctx, "Too few arguments", "Too few arguments in cmd: %s", cmd)
 	}
 
+	isMercurialCommand := len(sshCmdArgs) == 5 && sshCmdArgs[0] == "hg" && sshCmdArgs[1] == "-R" && sshCmdArgs[3] == "serve" && sshCmdArgs[4] == "--stdio"
+	if sshCmdArgs[0] == "hg" && !isMercurialCommand {
+		return fail(ctx, "Unsupported Mercurial command", "Only 'hg -R <repo> serve --stdio' is supported")
+	}
+
 	var reqOwnerName, reqRepoName string
 	{
 		var ok bool
-		reqRepoPath := strings.TrimPrefix(sshCmdArgs[1], "/")
+		repoArg := sshCmdArgs[1]
+		if isMercurialCommand {
+			repoArg = sshCmdArgs[2]
+		}
+		reqRepoPath := strings.TrimPrefix(repoArg, "/")
 		reqOwnerName, reqRepoName, ok = strings.Cut(reqRepoPath, "/")
 		if !ok {
 			return fail(ctx, "Invalid repository path", "Invalid repository path: %v", reqRepoPath)
@@ -227,6 +236,24 @@ func runServ(ctx context.Context, c *cli.Command) error {
 	}
 
 	verb, lfsVerb := sshCmdArgs[0], ""
+	if isMercurialCommand {
+		results, extra := private.ServCommand(ctx, keyID, reqOwnerName, reqRepoName, perm.AccessModeRead, "hg", "")
+		if extra.HasError() {
+			return fail(ctx, extra.UserMsg, "ServCommand failed: %s", extra.Error)
+		}
+		if results.Backend != string(repo_model.RepositoryBackendMercurial) {
+			return fail(ctx, "Repository is not Mercurial", "Mercurial protocol requested for a %s repository", results.Backend)
+		}
+		command := process.CommandContext(ctx, "hg", "-R", results.RepoStoragePath, "--config", "hooks.prechangegroup.gitea=/usr/local/bin/gitea-hg-authorize", "serve", "--stdio")
+		command.Stdin = os.Stdin
+		command.Stdout = os.Stdout
+		command.Stderr = os.Stderr
+		command.Env = append(os.Environ(), "GITEA_HG_ALLOW_PUSH="+strconv.FormatBool(results.CanWrite))
+		if err := command.Run(); err != nil {
+			return fail(ctx, "Mercurial protocol failed", "hg serve --stdio failed: %v", err)
+		}
+		return nil
+	}
 	if !git.IsAllowedVerbForServe(verb) {
 		return fail(ctx, "Unknown git command", "Unknown git command %s", verb)
 	}

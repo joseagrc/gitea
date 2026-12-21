@@ -63,7 +63,11 @@ func initMercurialRepository(ctx context.Context, repoPath string) error {
 	if err != nil {
 		return errors.New("Mercurial repositories require the hg executable")
 	}
-	return runMercurial(ctx, hg, nil, 0, "init", repoPath)
+	if err := runMercurial(ctx, hg, nil, 0, "init", repoPath); err != nil {
+		return err
+	}
+	hgrc := filepath.Join(repoPath, ".hg", "hgrc")
+	return os.WriteFile(hgrc, []byte("[hooks]\nprechangegroup.gitea = /usr/local/bin/gitea-hg-authorize\n"), 0o644)
 }
 
 func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {

@@ -32,7 +32,7 @@ Checks: full applicable test suites, Docker build/runtime checks, migration roll
 ## Tasks
 - T1 (S1): Map Git-only contracts and define backend boundary. Route: delegated exploration. Status: complete. Commit: a0a9bf3.
 - T2 (S2): Add repository backend metadata and migration with safe default Git. Route: inline after map. Status: complete. Commit: 6943f11.
-- T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: pending. Commit: pending.
+- T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: in progress. Commit: pending.
 - T4 (S4): Integrate web/API/import flows and preserve Git path. Route: inline after T2/T3. Status: pending. Commit: pending.
 - T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: pending. Commit: pending.
 
@@ -40,5 +40,6 @@ Checks: full applicable test suites, Docker build/runtime checks, migration roll
 L1: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno, tanto para importarlos, mirror o lo que sea y toma en cuenta que puede ser una mejora que puede hacerse a partir de https://github.com/joseagrc/gitea/tree/main para que pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo sin dañar lo que ya el código actual maneja con el protocolo git"
 L2: 2026-12-21: User selected native Mercurial repository/protocol support rather than Git-only conversion.
 L3: T1 evidence: repository storage, HTTP smart protocol, SSH command dispatch, and mirror services are Git-specific; native Hg requires a separate backend/protocol path.
+L6: Added a guarded Mercurial SSH `hg -R <repo> serve --stdio` path with a pre-changegroup hook that enforces the authenticated user write permission; targeted cmd/private/repository tests pass.
 L5: T2 implemented `RepositoryBackend` metadata with Git default, migration 387, API exposure, and native Mercurial repository creation via `hg init`; targeted model/migration/repository/API tests pass. Commit: 6b477d0.
 L4: Current evidence: upstream Gitea issue #458 documents that many code paths assume Git and maintainers considered native Mercurial a large, coordinated architectural effort. The implementation must therefore establish an explicit backend boundary before broad feature work.

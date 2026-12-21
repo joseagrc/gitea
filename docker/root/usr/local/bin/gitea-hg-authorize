@@ -1,0 +1,9 @@
+#!/bin/sh
+
+# Mercurial invokes this hook before accepting an incoming changegroup.
+# The Gitea SSH/HTTP adapter sets this value only after checking repository
+# write permissions for the authenticated user.
+if [ "${GITEA_HG_ALLOW_PUSH:-false}" != "true" ]; then
+	 echo "Gitea: Mercurial push is not permitted for this key" >&2
+	 exit 1
+fi

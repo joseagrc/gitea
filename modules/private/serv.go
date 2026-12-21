@@ -47,6 +47,8 @@ type ServCommandResults struct {
 	UserExtDoerData string
 
 	RepoStoragePath string
+	Backend         string
+	CanWrite        bool
 }
 
 // ServCommand preps for a serv call
