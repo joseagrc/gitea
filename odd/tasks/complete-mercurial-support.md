@@ -1,0 +1,43 @@
+# Complete Mercurial support
+Branch: `feature/complete-mercurial-support` (based on `origin/main`)
+Delivery: one feature branch; tests: Go unit/integration tests plus Mercurial CLI fixtures where available
+
+## Specs
+
+### S1 — Preserve Git behavior
+Authorized scope: Existing Git repositories, Git imports, Git mirrors, Git HTTP/SSH smart protocol, hooks, and storage behavior must remain unchanged.
+Acceptance: Existing Git-focused tests pass; differential checks show no unrequested behavior changes.
+Checks: `go test ./modules/git/... ./services/mirror/... ./services/repository/...` and relevant integration tests.
+
+### S2 — Native Mercurial repository model
+User exact request: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno"
+Acceptance: Define and implement repository backend metadata and lifecycle so a repository can be Git or Mercurial without confusing the two formats.
+Checks: model/migration tests, repository creation/readback tests, backend selection tests.
+
+### S3 — Mercurial protocols and repository operations
+User exact request: "tanto para importarlos, mirror o lo que sea"
+Acceptance: Support Mercurial clone/pull/push and mirror lifecycle through explicit Mercurial backend operations, with authorization, timeouts, credential redaction, and safe command argument handling.
+Checks: protocol/adapter tests with fixture repositories; negative-path tests.
+
+### S4 — Git compatibility and conversion
+User exact request: "sin dañar lo que ya el código actual maneja con el protocolo git"
+Acceptance: Existing Git repositories and the current Git-native import path stay Git-native; Mercurial-to-Git conversion remains available only when explicitly requested.
+Checks: differential Git tests and conversion regression tests.
+
+### S5 — Operator/developer delivery
+User exact request: "pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo"
+Acceptance: All in-scope implementation, tests, docs, migrations, and container/runtime requirements are in this branch with reviewable commits and PR-ready documentation.
+Checks: full applicable test suites, Docker build/runtime checks, migration rollback/readback evidence.
+
+## Tasks
+- T1 (S1): Map Git-only contracts and define backend boundary. Route: delegated exploration. Status: complete. Commit: design evidence in log.
+- T2 (S2): Add repository backend metadata and migration with safe default Git. Route: inline after map. Status: pending. Commit: pending.
+- T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: pending. Commit: pending.
+- T4 (S4): Integrate web/API/import flows and preserve Git path. Route: inline after T2/T3. Status: pending. Commit: pending.
+- T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: pending. Commit: pending.
+
+## Log
+L1: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno, tanto para importarlos, mirror o lo que sea y toma en cuenta que puede ser una mejora que puede hacerse a partir de https://github.com/joseagrc/gitea/tree/main para que pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo sin dañar lo que ya el código actual maneja con el protocolo git"
+L2: 2026-12-21: User selected native Mercurial repository/protocol support rather than Git-only conversion.
+L3: T1 evidence: repository storage, HTTP smart protocol, SSH command dispatch, and mirror services are Git-specific; native Hg requires a separate backend/protocol path.
+L4: Current evidence: upstream Gitea issue #458 documents that many code paths assume Git and maintainers considered native Mercurial a large, coordinated architectural effort. The implementation must therefore establish an explicit backend boundary before broad feature work.
