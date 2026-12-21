@@ -15,7 +15,7 @@
 						{{end}}
 					</div>
 				</div>
-				<a id="new-pull-request" role="button" class="ui compact basic button" href="{{.RepoLink}}/pulls">{{svg "octicon-git-pull-request"}}</a>
+				<a id="new-pull-request" role="button" aria-label="{{ctx.Locale.Tr "repo.pulls.new"}}" class="ui compact basic button" href="{{.RepoLink}}/pulls">{{svg "octicon-git-pull-request"}}</a>
 				<div class="ui dropdown basic compact jump button repo-add-file" aria-disabled="true">
 					{{ctx.Locale.Tr "repo.editor.add_file"}} {{svg "octicon-triangle-down" 14 "dropdown icon"}}
 				</div>
@@ -31,8 +31,13 @@
 		<div class="repo-view-content">
 			<div id="repo-files-table">
 				<div class="repo-file-line repo-file-last-commit">
-					<span class="grey commit-summary">{{if .MercurialBrowser.History}}{{(index .MercurialBrowser.History 0).Description}}{{end}}</span>
-					<div>{{if .MercurialBrowser.History}}{{(index .MercurialBrowser.History 0).Date}}{{end}}</div>
+					{{if .MercurialBrowser.History}}
+						{{$latest := index .MercurialBrowser.History 0}}
+						<span class="grey commit-summary">{{$latest.Description}}</span>
+						<span class="commit-author">{{$latest.Author}}</span>
+						<a class="commit-hash" href="{{call $.MercurialBrowserLink $latest.Node ""}}">{{$latest.ShortNode}}</a>
+						<div>{{$latest.Date}}</div>
+					{{end}}
 				</div>
 			{{if .MercurialBrowser.File}}
 				<div class="file-view"><pre class="code-view" style="overflow:auto; white-space:pre-wrap">{{.MercurialBrowser.Content}}</pre></div>
@@ -43,6 +48,7 @@
 						<div class="repo-file-item">
 							<div class="repo-file-cell name muted-links">{{if .IsDir}}{{svg "octicon-file-directory" 16}}{{else}}{{svg "octicon-file" 16}}{{end}}<a class="entry-name" href="{{call $.MercurialBrowserLink $.MercurialBrowser.Revision .Path}}">{{.Name}}{{if .IsDir}}/{{end}}</a></div>
 							<div class="repo-file-cell message commit-summary">{{.Commit}}</div>
+							{{if .CommitNode}}<a class="commit-hash" href="{{call $.MercurialBrowserLink .CommitNode ""}}">{{.ShortNode}}</a>{{end}}
 							<div class="repo-file-cell age">{{.CommitDate}}</div>
 						</div>
 					{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_files"}}</div>{{end}}
@@ -52,7 +58,12 @@
 		</div>
 		{{if .MercurialReadmeContent}}
 			<div id="readme" class="repository.readme tw-mt-4">
-				<div class="ui segment markup">{{.MercurialReadmeContent}}</div>
+				<h4 class="file-header ui top attached header flex-left-right">
+					<div class="file-header-left tw-flex tw-items-center tw-py-2 tw-pr-4">
+						{{svg "octicon-book" 16 "tw-mr-2"}}<strong><a class="muted" href="#readme">{{.MercurialReadmePath}}</a></strong>
+					</div>
+				</h4>
+				<div class="ui bottom attached segment file-view-container"><div class="file-view markup">{{.MercurialReadmeContent}}</div></div>
 			</div>
 		{{end}}
 		</div>

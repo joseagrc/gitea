@@ -21,7 +21,6 @@
 					{{end}}
 				</div>
 				<div class="flex-text-block tw-flex-wrap">
-					{{if $.MercurialRepository}}<span class="ui basic label not-mobile" data-tooltip-content="{{ctx.Locale.Tr "repo.mercurial.native_description"}}">{{svg "octicon-repo" 14}} {{ctx.Locale.Tr "repo.mercurial.badge"}}</span>{{end}}
 					{{if .IsArchived}}
 						<span class="ui basic label not-mobile">{{ctx.Locale.Tr "repo.desc.archived"}}</span>
 						<div class="repo-icon only-mobile" data-tooltip-content="{{ctx.Locale.Tr "repo.desc.archived"}}">{{svg "octicon-archive" 18}}</div>
@@ -80,7 +79,7 @@
 		</div>
 
 		{{/* next line, secondary info */}}
-		{{if $.PullMirror}}
+		{{if and $.PullMirror (not $.MercurialRepository)}}
 			<div class="secondary-info">
 				{{ctx.Locale.Tr "repo.mirror_from"}}
 				{{if $.PullMirror.IsSSHRemoteAddress}}

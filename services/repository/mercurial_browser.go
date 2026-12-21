@@ -25,6 +25,8 @@ type MercurialBrowserEntry struct {
 	Path       string
 	IsDir      bool
 	Commit     string
+	CommitNode string
+	ShortNode  string
 	CommitDate string
 }
 
@@ -32,6 +34,7 @@ type MercurialBrowserEntry struct {
 type MercurialBrowserRevision struct {
 	Revision    string
 	Node        string
+	ShortNode   string
 	Branch      string
 	Author      string
 	Date        string
@@ -116,20 +119,26 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 		}
 	}
 
-	historyRevision := fmt.Sprintf("ancestors(%s)", revision)
-	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", historyRevision, "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
+	// Expanding ancestors(tip) is needlessly expensive for large repositories.
+	// Mercurial's default log ordering already returns the newest changesets.
+	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
 	if err == nil {
 		data.History = parseMercurialHistory(string(logOutput))
 		if len(data.History) > 0 {
 			data.CurrentBranch = data.History[0].Branch
 			for i := range data.Entries {
 				data.Entries[i].Commit = data.History[0].Description
+				data.Entries[i].CommitNode = data.History[0].Node
+				data.Entries[i].ShortNode = data.History[0].ShortNode
 				data.Entries[i].CommitDate = data.History[0].Date
 			}
 		}
 	}
-	if countOutput, countErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", historyRevision, "--template", "{node}\\n"); countErr == nil {
-		data.TotalCommits = len(strings.Split(strings.TrimSpace(string(countOutput)), "\n"))
+	if tipOutput, tipErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", "tip", "--template", "{rev}\\n"); tipErr == nil {
+		if tipRevision, parseErr := strconv.Atoi(strings.TrimSpace(string(tipOutput))); parseErr == nil && tipRevision >= 0 {
+			// Mercurial revisions are contiguous and zero-based.
+			data.TotalCommits = tipRevision + 1
+		}
 	}
 	if total, totalErr := runMercurialOutput(ctx, "du", nil, mercurialBrowserTimeout, "-sk", repoPath); totalErr == nil {
 		if hgSize, parseErr := strconv.ParseInt(strings.Fields(string(total))[0], 10, 64); parseErr == nil {
@@ -217,8 +226,13 @@ func parseMercurialHistory(output string) []MercurialBrowserRevision {
 		if len(fields) != 6 {
 			continue
 		}
+		node := fields[1]
+		shortNode := node
+		if len(shortNode) > 10 {
+			shortNode = shortNode[:10]
+		}
 		revisions = append(revisions, MercurialBrowserRevision{
-			Revision: fields[0], Node: fields[1], Branch: fields[2], Author: fields[3], Date: fields[4], Description: fields[5],
+			Revision: fields[0], Node: node, ShortNode: shortNode, Branch: fields[2], Author: fields[3], Date: fields[4], Description: fields[5],
 		})
 	}
 	return revisions

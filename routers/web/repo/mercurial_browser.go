@@ -46,6 +46,8 @@ func renderMercurialBrowser(ctx *context.Context) {
 	ctx.Data["NumTags"] = data.TotalTags
 	ctx.Data["LanguageStats"] = data.LanguageStats
 	ctx.Repo.Repository.Size = data.RepositorySize
+	ctx.Repo.Repository.GitSize = data.RepositorySize
+	ctx.Repo.Repository.LFSSize = 0
 	ctx.Data["ReadmeExist"] = data.ReadmePath != ""
 	ctx.Data["MercurialReadmePath"] = data.ReadmePath
 	ctx.Data["CloneButtonOriginLink"] = &repo_model.CloneLink{

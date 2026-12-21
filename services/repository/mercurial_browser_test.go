@@ -45,10 +45,15 @@ func TestGetMercurialBrowserData(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, data.File)
 	assert.Equal(t, "pkg", data.Path)
-	assert.Equal(t, []MercurialBrowserEntry{{Name: "module.py", Path: "pkg/module.py"}}, data.Entries)
+	require.Len(t, data.Entries, 1)
+	assert.Equal(t, "module.py", data.Entries[0].Name)
+	assert.Equal(t, "pkg/module.py", data.Entries[0].Path)
 	assert.Len(t, data.History, 1)
 	assert.Equal(t, "default", data.CurrentBranch)
 	assert.Equal(t, []string{"default"}, data.Branches)
+	assert.Equal(t, 1, data.TotalCommits)
+	assert.NotEmpty(t, data.History[0].Node)
+	assert.Equal(t, data.History[0].Node[:10], data.History[0].ShortNode)
 
 	file, err := GetMercurialBrowserData(t.Context(), &repo_model.Repository{
 		Backend:   repo_model.RepositoryBackendMercurial,
