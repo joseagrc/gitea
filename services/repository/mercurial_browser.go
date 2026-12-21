@@ -10,18 +10,22 @@ import (
 	"os/exec"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/modules/git/gitrepo"
+	"github.com/go-enry/go-enry/v2"
 )
 
 // MercurialBrowserEntry is one file or directory visible at a repository path.
 type MercurialBrowserEntry struct {
-	Name  string
-	Path  string
-	IsDir bool
+	Name       string
+	Path       string
+	IsDir      bool
+	Commit     string
+	CommitDate string
 }
 
 // MercurialBrowserRevision contains the small revision summary shown by the web browser.
@@ -36,15 +40,20 @@ type MercurialBrowserRevision struct {
 
 // MercurialBrowserData is the read-only data needed by the native Mercurial page.
 type MercurialBrowserData struct {
-	Revision      string
-	Path          string
-	Entries       []MercurialBrowserEntry
-	File          bool
-	Content       string
-	History       []MercurialBrowserRevision
-	Branches      []string
-	CurrentBranch string
-	Readme        string
+	Revision       string
+	Path           string
+	Entries        []MercurialBrowserEntry
+	File           bool
+	Content        string
+	History        []MercurialBrowserRevision
+	Branches       []string
+	CurrentBranch  string
+	Readme         string
+	ReadmePath     string
+	TotalCommits   int
+	TotalTags      int
+	RepositorySize int64
+	LanguageStats  repo_model.LanguageStatList
 }
 
 const mercurialBrowserTimeout = 30 * time.Second
@@ -92,6 +101,7 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			return nil, fmt.Errorf("Mercurial path not found: %s", treePath)
 		}
 	}
+	data.LanguageStats = mercurialLanguageStats(files)
 	if treePath == "" {
 		for _, file := range files {
 			base := strings.ToLower(path.Base(file))
@@ -100,22 +110,47 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			}
 			if readme, readmeErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "cat", "--rev", revision, "--", file); readmeErr == nil {
 				data.Readme = string(readme)
+				data.ReadmePath = file
 			}
 			break
 		}
 	}
 
-	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", revision, "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
+	historyRevision := fmt.Sprintf("ancestors(%s)", revision)
+	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", historyRevision, "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
 	if err == nil {
 		data.History = parseMercurialHistory(string(logOutput))
 		if len(data.History) > 0 {
 			data.CurrentBranch = data.History[0].Branch
+			for i := range data.Entries {
+				data.Entries[i].Commit = data.History[0].Description
+				data.Entries[i].CommitDate = data.History[0].Date
+			}
+		}
+	}
+	if countOutput, countErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", historyRevision, "--template", "{node}\\n"); countErr == nil {
+		data.TotalCommits = len(strings.Split(strings.TrimSpace(string(countOutput)), "\n"))
+	}
+	if total, totalErr := runMercurialOutput(ctx, "du", nil, mercurialBrowserTimeout, "-sk", repoPath); totalErr == nil {
+		if hgSize, parseErr := strconv.ParseInt(strings.Fields(string(total))[0], 10, 64); parseErr == nil {
+			data.RepositorySize = hgSize * 1024
+			if meta, metaErr := runMercurialOutput(ctx, "du", nil, mercurialBrowserTimeout, "-sk", path.Join(repoPath, ".hg")); metaErr == nil {
+				if metaSize, metaParseErr := strconv.ParseInt(strings.Fields(string(meta))[0], 10, 64); metaParseErr == nil && metaSize*1024 < data.RepositorySize {
+					data.RepositorySize -= metaSize * 1024
+				}
+			}
 		}
 	}
 	// `hg branches` only lists open heads by default. Closed named branches are
 	// still part of the repository history and must remain selectable in the UI.
 	if branchOutput, branchErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "branches", "--closed"); branchErr == nil {
 		data.Branches = parseMercurialBranches(string(branchOutput))
+	}
+	if tagOutput, tagErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "tags", "--quiet"); tagErr == nil {
+		data.TotalTags = len(strings.Split(strings.TrimSpace(string(tagOutput)), "\n"))
+		if data.TotalTags > 0 {
+			data.TotalTags-- // Mercurial's synthetic `tip` entry is not a user tag.
+		}
 	}
 	return data, nil
 }
@@ -205,4 +240,30 @@ func parseMercurialBranches(output string) []string {
 	}
 	sort.Strings(branches)
 	return branches
+}
+
+func mercurialLanguageStats(files []string) repo_model.LanguageStatList {
+	counts := map[string]int{}
+	for _, file := range files {
+		language := enry.OtherLanguage
+		if detected, ok := enry.GetLanguageByExtension(file); ok {
+			language = detected
+		} else if detected, ok := enry.GetLanguageByFilename(file); ok {
+			language = detected
+		}
+		counts[language]++
+	}
+	stats := make(repo_model.LanguageStatList, 0, len(counts))
+	total := 0
+	for _, count := range counts {
+		total += count
+	}
+	for language, count := range counts {
+		stats = append(stats, &repo_model.LanguageStat{Language: language, Size: int64(count), Percentage: float32(count) * 100 / float32(total), Color: enry.GetColor(language)})
+	}
+	sort.Slice(stats, func(i, j int) bool { return stats[i].Size > stats[j].Size })
+	if len(stats) > 5 {
+		stats = stats[:5]
+	}
+	return stats
 }

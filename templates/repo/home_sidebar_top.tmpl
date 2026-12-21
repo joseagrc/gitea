@@ -46,7 +46,7 @@
 		{{end}}
 
 		{{if .ReadmeExist}}
-			<a class="flex-text-block muted" href="{{.RepoLink}}/src/{{.RefTypeNameSubURL}}/{{PathEscapeSegments .FileTreePath}}">
+			<a class="flex-text-block muted" href="{{if .MercurialRepository}}{{call .MercurialBrowserLink "tip" .MercurialReadmePath}}{{else}}{{.RepoLink}}/src/{{.RefTypeNameSubURL}}/{{PathEscapeSegments .FileTreePath}}{{end}}">
 				{{svg "octicon-book"}} {{ctx.Locale.Tr "readme"}}
 			</a>
 		{{end}}

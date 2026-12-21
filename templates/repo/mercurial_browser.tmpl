@@ -7,13 +7,17 @@
 
 		<div class="repo-button-row">
 			<div class="repo-button-row-left">
-				<div class="ui dropdown basic compact button" tabindex="0">
+				<div class="ui dropdown basic compact button" role="combobox" tabindex="0">
 					{{svg "octicon-git-branch" 16}} <strong>{{if .MercurialBrowser.CurrentBranch}}{{.MercurialBrowser.CurrentBranch}}{{else}}{{.MercurialBrowser.Revision}}{{end}}</strong> {{svg "octicon-triangle-down" 14 "dropdown icon"}}
 					<div class="menu">
 						{{range .MercurialBrowser.Branches}}
 							<a class="item{{if eq . $.MercurialBrowser.CurrentBranch}} active{{end}}" href="{{call $.MercurialBrowserLink . $.MercurialBrowser.Path}}">{{.}}</a>
 						{{end}}
 					</div>
+				</div>
+				<a id="new-pull-request" role="button" class="ui compact basic button" href="{{.RepoLink}}/pulls">{{svg "octicon-git-pull-request"}}</a>
+				<div class="ui dropdown basic compact jump button repo-add-file" aria-disabled="true">
+					{{ctx.Locale.Tr "repo.editor.add_file"}} {{svg "octicon-triangle-down" 14 "dropdown icon"}}
 				</div>
 				{{if .MercurialBrowser.Path}}
 					<span class="breadcrumb"><a class="section" href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}">{{.Repository.Name}}</a><span class="breadcrumb-divider">/</span><span class="active section">{{.MercurialBrowser.Path}}</span></span>
@@ -25,16 +29,26 @@
 		<div class="repo-grid-filelist-sidebar">
 		<div class="repo-home-filelist">
 		<div class="repo-view-content">
+			<div id="repo-files-table">
+				<div class="repo-file-line repo-file-last-commit">
+					<span class="grey commit-summary">{{if .MercurialBrowser.History}}{{(index .MercurialBrowser.History 0).Description}}{{end}}</span>
+					<div>{{if .MercurialBrowser.History}}{{(index .MercurialBrowser.History 0).Date}}{{end}}</div>
+				</div>
 			{{if .MercurialBrowser.File}}
 				<div class="file-view"><pre class="code-view" style="overflow:auto; white-space:pre-wrap">{{.MercurialBrowser.Content}}</pre></div>
 			{{else}}
 				<div class="file-list">
-					{{if .MercurialBrowser.Path}}<div class="item"><a href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}">..</a></div>{{end}}
+					{{if .MercurialBrowser.Path}}<div class="repo-file-line parent-link"><a href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}">..</a></div>{{end}}
 					{{range .MercurialBrowser.Entries}}
-						<div class="item tw-flex tw-items-center tw-gap-2">{{if .IsDir}}{{svg "octicon-file-directory" 16}}{{else}}{{svg "octicon-file" 16}}{{end}}<a href="{{call $.MercurialBrowserLink $.MercurialBrowser.Revision .Path}}">{{.Name}}{{if .IsDir}}/{{end}}</a></div>
+						<div class="repo-file-item">
+							<div class="repo-file-cell name muted-links">{{if .IsDir}}{{svg "octicon-file-directory" 16}}{{else}}{{svg "octicon-file" 16}}{{end}}<a class="entry-name" href="{{call $.MercurialBrowserLink $.MercurialBrowser.Revision .Path}}">{{.Name}}{{if .IsDir}}/{{end}}</a></div>
+							<div class="repo-file-cell message commit-summary">{{.Commit}}</div>
+							<div class="repo-file-cell age">{{.CommitDate}}</div>
+						</div>
 					{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_files"}}</div>{{end}}
 				</div>
 			{{end}}
+			</div>
 		</div>
 		{{if .MercurialReadmeContent}}
 			<div id="readme" class="repository.readme tw-mt-4">

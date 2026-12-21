@@ -47,7 +47,7 @@
 					{{end}}
 				</div>
 			</div>
-			{{if not (or .IsBeingCreated .IsBroken)}}
+			{{if or $.MercurialRepository (not (or .IsBeingCreated .IsBroken))}}
 				{{/* right part */}}
 				<div class="flex-text-block tw-flex-wrap">
 					{{if $.CanUserAcceptOrRejectTransfer}}
@@ -99,7 +99,7 @@
 
 	<div class="ui container">
 		<overflow-menu class="ui secondary pointing menu">
-			{{if not (or .Repository.IsBeingCreated .Repository.IsBroken)}}
+			{{if or $.MercurialRepository (not (or .Repository.IsBeingCreated .Repository.IsBroken))}}
 				<div class="overflow-menu-items">
 					{{if .Permission.CanRead ctx.Consts.RepoUnitTypeCode}}
 						{{$codeLinkUseCurrentRef := and (ne .BranchName .Repository.DefaultBranch) (not $.PageIsWiki)}}
@@ -124,7 +124,11 @@
 						</a>
 					{{end}}
 
-					{{if and .Repository.CanEnablePulls (.Permission.CanRead ctx.Consts.RepoUnitTypePullRequests)}}
+					{{if $.MercurialRepository}}
+						<a class="{{if .PageIsPullList}}active{{end}} item" href="{{.RepoLink}}/pulls" data-shortcut-keys="g p">
+							{{svg "octicon-git-pull-request"}} {{ctx.Locale.Tr "repo.pulls"}}
+						</a>
+					{{else if and .Repository.CanEnablePulls (.Permission.CanRead ctx.Consts.RepoUnitTypePullRequests)}}
 						<a class="{{if .PageIsPullList}}active{{end}} item" href="{{.RepoLink}}/pulls" data-shortcut-keys="g p">
 							{{svg "octicon-git-pull-request"}} {{ctx.Locale.Tr "repo.pulls"}}
 							{{if .Repository.NumOpenPulls}}
@@ -133,7 +137,11 @@
 						</a>
 					{{end}}
 
-					{{if and .EnableActions (.Permission.CanRead ctx.Consts.RepoUnitTypeActions) (not .IsEmptyRepo)}}
+					{{if $.MercurialRepository}}
+						<a class="{{if .PageIsActions}}active{{end}} item" href="{{.RepoLink}}/actions" data-shortcut-keys="g a">
+							{{svg "octicon-play"}} {{ctx.Locale.Tr "actions.actions"}}
+						</a>
+					{{else if and .EnableActions (.Permission.CanRead ctx.Consts.RepoUnitTypeActions) (not .IsEmptyRepo)}}
 						<a class="{{if .PageIsActions}}active{{end}} item" href="{{.RepoLink}}/actions" data-shortcut-keys="g a">
 							{{svg "octicon-play"}} {{ctx.Locale.Tr "actions.actions"}}
 							{{if .Repository.NumOpenActionRuns}}

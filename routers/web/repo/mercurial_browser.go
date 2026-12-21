@@ -33,13 +33,21 @@ func renderMercurialBrowser(ctx *context.Context) {
 	if data.Revision == "" {
 		data.Revision = "tip"
 	}
+	if data.CurrentBranch != "" {
+		ctx.Repo.Repository.DefaultBranch = data.CurrentBranch
+		ctx.Data["BranchName"] = data.CurrentBranch
+	}
 	ctx.Data["Title"] = ctx.Repo.Repository.Owner.Name + "/" + ctx.Repo.Repository.Name
 	ctx.Data["PageIsViewCode"] = true
 	ctx.Data["MercurialRepository"] = true
 	ctx.Data["MercurialBrowser"] = data
 	ctx.Data["BranchesCount"] = len(data.Branches)
-	ctx.Data["CommitsCount"] = len(data.History)
-	ctx.Data["NumTags"] = 0
+	ctx.Data["CommitsCount"] = data.TotalCommits
+	ctx.Data["NumTags"] = data.TotalTags
+	ctx.Data["LanguageStats"] = data.LanguageStats
+	ctx.Repo.Repository.Size = data.RepositorySize
+	ctx.Data["ReadmeExist"] = data.ReadmePath != ""
+	ctx.Data["MercurialReadmePath"] = data.ReadmePath
 	ctx.Data["CloneButtonOriginLink"] = &repo_model.CloneLink{
 		SupportHTTPS: true,
 		SupportSSH:   true,
