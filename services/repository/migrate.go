@@ -134,7 +134,7 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		}
 	}
 
-	if opts.Wiki {
+	if opts.Wiki && !nativeMercurial {
 		defaultWikiBranch, err := cloneWiki(ctx, repo, opts, migrateTimeout, envs)
 		if err != nil {
 			return repo, fmt.Errorf("clone wiki error: %w", err)
@@ -293,7 +293,7 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		if opts.Releases && !unit_model.TypeReleases.UnitGlobalDisabled() {
 			enableRepoUnits = append(enableRepoUnits, repo_model.RepoUnit{RepoID: repo.ID, Type: unit_model.TypeReleases})
 		}
-		if opts.Wiki && !unit_model.TypeWiki.UnitGlobalDisabled() {
+		if opts.Wiki && !nativeMercurial && !unit_model.TypeWiki.UnitGlobalDisabled() {
 			enableRepoUnits = append(enableRepoUnits, repo_model.RepoUnit{RepoID: repo.ID, Type: unit_model.TypeWiki})
 		}
 		if len(enableRepoUnits) > 0 {

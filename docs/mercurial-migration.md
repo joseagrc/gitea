@@ -1,17 +1,21 @@
 # Importing Mercurial repositories
 
-Gitea stores repositories as Git repositories. The GitLab migration form can
-import a Mercurial project from Heptapod by selecting **This is a Mercurial
-repository (Heptapod)**. The migration performs a one-time conversion with
-Mercurial and the `hg-git` extension, then stores the resulting Git repository
-normally.
+The GitLab migration form supports Heptapod repositories through two explicit
+modes:
 
-The Gitea host running the migration must have both `hg` and the `hg-git`
-extension installed and enabled. Issues, merge requests, labels, milestones,
-releases and comments continue to be imported through the GitLab-compatible
-Heptapod API.
+* **This is a native Mercurial repository (Heptapod)** keeps the repository as
+  a Mercurial store. Pull mirrors use `hg pull --update`, push mirrors use
+  `hg push`, and clients can use the Mercurial HTTP wire protocol or SSH
+  `hg serve --stdio`.
+* **Convert Mercurial to Git** uses the `hg-git` extension and stores a normal
+  Gitea Git repository for consumers that require Git compatibility.
 
-This is an import conversion, not native Mercurial hosting. Pull mirrors and
-Git LFS are deliberately rejected for this mode. Mercurial-specific concepts
-such as evolve history, phases, topics and named-branch semantics cannot be
-represented completely by Git and should be validated after the import.
+Native Mercurial migrations intentionally skip Git-only metadata and Git LFS.
+Native repositories are not opened through Gitea's Git object/index services;
+the backend metadata keeps Git and Mercurial storage paths separate. The host
+image must include `hg`; `hg-git` is required only for the conversion mode.
+
+The native HTTP and SSH adapters enforce the authenticated Gitea repository
+permission before accepting a Mercurial changegroup. Mercurial-specific
+concepts such as phases, topics and evolve history remain in the Mercurial
+store rather than being flattened into Git.
