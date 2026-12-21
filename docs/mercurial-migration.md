@@ -19,3 +19,16 @@ The native HTTP and SSH adapters enforce the authenticated Gitea repository
 permission before accepting a Mercurial changegroup. Mercurial-specific
 concepts such as phases, topics and evolve history remain in the Mercurial
 store rather than being flattened into Git.
+
+## Docker runtime requirements
+
+The container image must provide Mercurial and the `hg-git` Python extension.
+For an existing rootless Gitea volume layout, mount the repository data volume
+at both `/var/lib/gitea` and `/data`, mount the custom volume at
+`/data/gitea/custom`, and mount the configuration volume at
+`/data/gitea/custom/conf`. Set `GITEA_APP_INI` to
+`/data/gitea/custom/conf/app.ini` and disable the embedded Gitea SSH server
+when the container's OpenSSH service is used (`GITEA__server__START_SSH_SERVER=false`).
+This keeps existing Git repositories and configuration paths intact while the
+native Mercurial SSH command is dispatched through the same authorized
+`gitea serv` entry point.
