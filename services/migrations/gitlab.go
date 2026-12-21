@@ -161,6 +161,17 @@ func (g *GitlabDownloader) LogString() string {
 	return fmt.Sprintf("<GitlabDownloader %s [%d]/%s>", g.baseURL, g.repoID, g.repoName)
 }
 
+// FormatCloneURL keeps the user supplied URL for Mercurial imports. Heptapod
+// exposes Mercurial repositories through the GitLab API, but its clone URL is
+// not a Git repository URL. The repository migration layer converts it before
+// invoking Git storage operations.
+func (g *GitlabDownloader) FormatCloneURL(opts base.MigrateOptions, remoteAddr string) (string, error) {
+	if opts.Mercurial {
+		return g.NullDownloader.FormatCloneURL(opts, opts.CloneAddr)
+	}
+	return remoteAddr, nil
+}
+
 // GetRepoInfo returns a repository information
 func (g *GitlabDownloader) GetRepoInfo(ctx context.Context) (*base.Repository, error) {
 	gr, _, err := g.client.Projects.GetProject(g.repoID, nil, nil, gitlab.WithContext(ctx))

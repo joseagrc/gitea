@@ -74,6 +74,12 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 	repo *repo_model.Repository, opts migration.MigrateOptions,
 	httpTransport http.RoundTripper,
 ) (*repo_model.Repository, error) {
+	if opts.Mercurial && opts.Mirror {
+		return repo, errors.New("Mercurial imports cannot be configured as pull mirrors")
+	}
+	if opts.Mercurial && opts.LFS {
+		return repo, errors.New("Mercurial imports do not support Git LFS")
+	}
 	if u.IsOrganization() {
 		t, err := organization.OrgFromUser(u).GetOwnerTeam(ctx)
 		if err != nil {
@@ -96,17 +102,23 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 	}
 	defer cleanup()
 
-	if err := git.CloneExternalRepo(ctx, opts.CloneAddr, repo, git.CloneRepoOptions{
-		Mirror:        true,
-		Quiet:         true,
-		Timeout:       migrateTimeout,
-		SkipTLSVerify: setting.Migrations.SkipTLSVerify,
-		Env:           envs,
-	}); err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return repo, fmt.Errorf("clone timed out, consider increasing [git.timeout] MIGRATE in app.ini, underlying err: %w", err)
+	cloneErr := error(nil)
+	if opts.Mercurial {
+		cloneErr = cloneMercurialRepo(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
+	} else {
+		cloneErr = git.CloneExternalRepo(ctx, opts.CloneAddr, repo, git.CloneRepoOptions{
+			Mirror:        true,
+			Quiet:         true,
+			Timeout:       migrateTimeout,
+			SkipTLSVerify: setting.Migrations.SkipTLSVerify,
+			Env:           envs,
+		})
+	}
+	if cloneErr != nil {
+		if errors.Is(cloneErr, context.DeadlineExceeded) {
+			return repo, fmt.Errorf("clone timed out, consider increasing [git.timeout] MIGRATE in app.ini, underlying err: %w", cloneErr)
 		}
-		return repo, fmt.Errorf("clone error: %w", err)
+		return repo, fmt.Errorf("clone error: %w", cloneErr)
 	}
 
 	if err := git.WriteCommitGraph(ctx, repo); err != nil {

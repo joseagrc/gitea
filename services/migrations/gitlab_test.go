@@ -384,6 +384,14 @@ func TestGitlabVersionProbeUsesMigrationContext(t *testing.T) {
 	assert.Error(t, <-result)
 }
 
+func TestGitlabDownloaderFormatCloneURLForMercurial(t *testing.T) {
+	d := &GitlabDownloader{}
+	opts := base.MigrateOptions{CloneAddr: "https://foss.heptapod.net/example/project", Mercurial: true}
+	got, err := d.FormatCloneURL(opts, "https://foss.heptapod.net/example/project.git")
+	assert.NoError(t, err)
+	assert.Equal(t, opts.CloneAddr, got)
+}
+
 func gitlabClientMockSetup(t *testing.T) (*http.ServeMux, *httptest.Server, *gitlab.Client) {
 	// mux is the HTTP request multiplexer used with the test server.
 	mux := http.NewServeMux()
