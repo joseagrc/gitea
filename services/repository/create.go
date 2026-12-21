@@ -202,6 +202,12 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 	if opts.Backend != repo_model.RepositoryBackendGit && opts.Backend != repo_model.RepositoryBackendMercurial {
 		return nil, fmt.Errorf("unsupported repository backend: %s", opts.Backend)
 	}
+	// A repository initialized natively by Mercurial starts on its built-in
+	// `default` named branch. Keep the database metadata aligned with the
+	// repository that will be created instead of inheriting Git's `main`.
+	if opts.Backend == repo_model.RepositoryBackendMercurial {
+		opts.DefaultBranch = "default"
+	}
 	if opts.Backend == repo_model.RepositoryBackendMercurial && opts.AutoInit {
 		return nil, fmt.Errorf("Mercurial repositories cannot be auto-initialized yet")
 	}

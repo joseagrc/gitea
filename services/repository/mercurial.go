@@ -153,6 +153,22 @@ func initMercurialRepository(ctx context.Context, repoPath string) error {
 	return os.WriteFile(hgrc, []byte("[hooks]\nprechangegroup.gitea = /usr/local/bin/gitea-hg-authorize\n"), 0o644)
 }
 
+// mercurialDefaultBranch returns the named branch of the repository tip.
+// This is the Mercurial equivalent of Git's symbolic HEAD branch lookup.
+func mercurialDefaultBranch(ctx context.Context, repository *repo.Repository) (string, error) {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return "", errors.New("Mercurial repositories require the hg executable")
+	}
+	output, err := runMercurialOutput(ctx, hg, nil, 30*time.Second,
+		"--cwd", gitrepo.RepoLocalPath(repository.CodeStorageRepo()),
+		"log", "--rev", "tip", "--template", "{branch}\\n")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
 func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {
 	_, err := runMercurialOutput(ctx, executable, env, timeout, args...)
 	return err

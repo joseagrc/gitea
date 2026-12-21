@@ -152,6 +152,12 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		}
 	}
 	if nativeMercurial {
+		if branch, branchErr := mercurialDefaultBranch(ctx, repo); branchErr == nil && branch != "" {
+			repo.DefaultBranch = branch
+			if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "default_branch"); err != nil {
+				return repo, fmt.Errorf("update Mercurial default branch: %w", err)
+			}
+		}
 		repo.IsEmpty = false
 		if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "backend", "is_empty"); err != nil {
 			return repo, err
