@@ -58,6 +58,14 @@ func cloneMercurialRepo(ctx context.Context, remoteURL string, repo *repo.Reposi
 	return nil
 }
 
+func initMercurialRepository(ctx context.Context, repoPath string) error {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return errors.New("Mercurial repositories require the hg executable")
+	}
+	return runMercurial(ctx, hg, nil, 0, "init", repoPath)
+}
+
 func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {
 	cmdCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

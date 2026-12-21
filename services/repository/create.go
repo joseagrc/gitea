@@ -23,6 +23,7 @@ import (
 	"gitea.dev/models/webhook"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/git/gitcmd"
+	"gitea.dev/modules/git/gitrepo"
 	"gitea.dev/modules/graceful"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/options"
@@ -52,6 +53,7 @@ type CreateRepoOptions struct {
 	TrustModel       repo_model.TrustModelType
 	MirrorInterval   string
 	ObjectFormatName string
+	Backend          repo_model.RepositoryBackend
 }
 
 func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir string, opts CreateRepoOptions) error {
@@ -194,6 +196,15 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 	if len(opts.DefaultBranch) == 0 {
 		opts.DefaultBranch = setting.Repository.DefaultBranch
 	}
+	if opts.Backend == "" {
+		opts.Backend = repo_model.RepositoryBackendGit
+	}
+	if opts.Backend != repo_model.RepositoryBackendGit && opts.Backend != repo_model.RepositoryBackendMercurial {
+		return nil, fmt.Errorf("unsupported repository backend: %s", opts.Backend)
+	}
+	if opts.Backend == repo_model.RepositoryBackendMercurial && opts.AutoInit {
+		return nil, fmt.Errorf("Mercurial repositories cannot be auto-initialized yet")
+	}
 
 	// Check if label template exist
 	if len(opts.IssueLabels) > 0 {
@@ -230,6 +241,7 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 		DefaultBranch:                   opts.DefaultBranch,
 		DefaultWikiBranch:               setting.Repository.DefaultBranch,
 		ObjectFormatName:                opts.ObjectFormatName,
+		Backend:                         opts.Backend,
 	}
 
 	// 1 - create the repository database operations first
@@ -251,6 +263,25 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 
 	// No need for init mirror.
 	if opts.IsMirror {
+		return repo, nil
+	}
+	if repo.Backend == repo_model.RepositoryBackendMercurial {
+		repoPath := gitrepo.RepoLocalPath(repo.CodeStorageRepo())
+		if _, statErr := os.Stat(repoPath); statErr == nil {
+			err = repo_model.ErrRepoFilesAlreadyExist{Uname: repo.OwnerName, Name: repo.Name}
+			return nil, err
+		} else if !os.IsNotExist(statErr) {
+			return nil, fmt.Errorf("check Mercurial repository path: %w", statErr)
+		}
+		if err = initMercurialRepository(ctx, repoPath); err != nil {
+			return nil, fmt.Errorf("init Mercurial repository: %w", err)
+		}
+		if needsUpdateToReady {
+			repo.Status = repo_model.RepositoryReady
+			if err = repo_model.UpdateRepositoryColsWithAutoTime(ctx, repo, "status"); err != nil {
+				return nil, fmt.Errorf("UpdateRepositoryCols: %w", err)
+			}
+		}
 		return repo, nil
 	}
 

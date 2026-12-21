@@ -252,6 +252,7 @@ func CreateUserRepo(ctx *context.APIContext, owner *user_model.User, opt api.Cre
 		TrustModel:       repo_model.ToTrustModel(opt.TrustModel),
 		IsTemplate:       opt.Template,
 		ObjectFormatName: string(opt.ObjectFormatName),
+		Backend:          repo_model.RepositoryBackend(opt.Backend),
 	})
 	if err != nil {
 		ctx.APIErrorAuto(err)

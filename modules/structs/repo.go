@@ -146,6 +146,8 @@ type Repository struct {
 // CreateRepoOption options when creating repository
 // swagger:model
 type CreateRepoOption struct {
+	// Backend selects the native repository backend. Empty defaults to Git.
+	Backend string `json:"backend,omitempty" binding:"In(,git,mercurial)"`
 	// Name of the repository to create
 	//
 	// required: true
