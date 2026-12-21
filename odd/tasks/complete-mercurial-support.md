@@ -30,8 +30,8 @@ Acceptance: All in-scope implementation, tests, docs, migrations, and container/
 Checks: full applicable test suites, Docker build/runtime checks, migration rollback/readback evidence.
 
 ## Tasks
-- T1 (S1): Map Git-only contracts and define backend boundary. Route: delegated exploration. Status: complete. Commit: design evidence in log.
-- T2 (S2): Add repository backend metadata and migration with safe default Git. Route: inline after map. Status: complete. Commit: pending (working slice).
+- T1 (S1): Map Git-only contracts and define backend boundary. Route: delegated exploration. Status: complete. Commit: a0a9bf3.
+- T2 (S2): Add repository backend metadata and migration with safe default Git. Route: inline after map. Status: complete. Commit: 6943f11.
 - T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: pending. Commit: pending.
 - T4 (S4): Integrate web/API/import flows and preserve Git path. Route: inline after T2/T3. Status: pending. Commit: pending.
 - T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: pending. Commit: pending.
