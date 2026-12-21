@@ -66,7 +66,11 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 		return nil, errors.New("Mercurial web browsing requires the hg executable")
 	}
 	repoPath := gitrepo.RepoLocalPath(repository.CodeStorageRepo())
-	manifest, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "manifest", "--rev", revision, "--template", "{file}\\n")
+	// Mercurial's manifest command emits one path per line by default. The
+	// command-specific template context does not expose a `file` keyword on
+	// all supported Mercurial versions, so using the default output keeps the
+	// browser compatible with both current and older hg releases.
+	manifest, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "manifest", "--rev", revision)
 	if err != nil {
 		return nil, fmt.Errorf("read Mercurial manifest: %w", err)
 	}
