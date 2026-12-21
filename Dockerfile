@@ -58,12 +58,19 @@ RUN apk --no-cache upgrade && apk --no-cache add \
     curl \
     gettext \
     git \
+    mercurial \
     linux-pam \
     openssh \
+    py3-pip \
+    python3 \
     s6 \
     sqlite \
     su-exec \
     gnupg
+
+RUN pip install --break-system-packages --no-cache-dir hg-git && \
+  mkdir -p /etc/mercurial && \
+  printf '[extensions]\nhggit =\n' > /etc/mercurial/hgrc
 
 RUN addgroup \
     -S -g 1000 \
