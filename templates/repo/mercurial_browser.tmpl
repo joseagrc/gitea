@@ -29,32 +29,11 @@
 		<div class="repo-grid-filelist-sidebar">
 		<div class="repo-home-filelist">
 		<div class="repo-view-content">
-			<div id="repo-files-table">
-				<div class="repo-file-line repo-file-last-commit">
-					{{if .MercurialBrowser.History}}
-						{{$latest := index .MercurialBrowser.History 0}}
-						<span class="grey commit-summary">{{$latest.Description}}</span>
-						<span class="commit-author">{{$latest.Author}}</span>
-						<a class="commit-hash" href="{{call $.MercurialBrowserLink $latest.Node ""}}">{{$latest.ShortNode}}</a>
-						<div>{{$latest.Date}}</div>
-					{{end}}
-				</div>
 			{{if .MercurialBrowser.File}}
-				<div class="file-view"><pre class="code-view" style="overflow:auto; white-space:pre-wrap">{{.MercurialBrowser.Content}}</pre></div>
+				<div class="ui bottom attached segment file-view-container"><div class="file-view plain-text"><pre>{{.MercurialBrowser.Content}}</pre></div></div>
 			{{else}}
-				<div class="file-list">
-					{{if .MercurialBrowser.Path}}<div class="repo-file-line parent-link"><a href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}">..</a></div>{{end}}
-					{{range .MercurialBrowser.Entries}}
-						<div class="repo-file-item">
-							<div class="repo-file-cell name muted-links">{{if .IsDir}}{{svg "octicon-file-directory" 16}}{{else}}{{svg "octicon-file" 16}}{{end}}<a class="entry-name" href="{{call $.MercurialBrowserLink $.MercurialBrowser.Revision .Path}}">{{.Name}}{{if .IsDir}}/{{end}}</a></div>
-							<div class="repo-file-cell message commit-summary">{{.Commit}}</div>
-							{{if .CommitNode}}<a class="commit-hash" href="{{call $.MercurialBrowserLink .CommitNode ""}}">{{.ShortNode}}</a>{{end}}
-							<div class="repo-file-cell age">{{.CommitDate}}</div>
-						</div>
-					{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_files"}}</div>{{end}}
-				</div>
+				{{template "repo/view_list" .}}
 			{{end}}
-			</div>
 		</div>
 		{{if .MercurialReadmeContent}}
 			<div id="readme" class="repository.readme tw-mt-4">
