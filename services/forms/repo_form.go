@@ -72,6 +72,7 @@ type MigrateRepoForm struct {
 	PullRequests   bool   `json:"pull_requests"`
 	Releases       bool   `json:"releases"`
 	Mercurial      bool   `json:"mercurial"`
+	MercurialToGit bool   `json:"mercurial_to_git"`
 	MirrorInterval string `json:"mirror_interval"`
 
 	AWSAccessKeyID     string `json:"aws_access_key_id"`

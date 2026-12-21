@@ -29,9 +29,10 @@ type MigrateOptions struct {
 	Description    string `json:"description"`
 	OriginalURL    string
 	GitServiceType structs.GitServiceType
-	// Mercurial requests an import from a Mercurial repository and conversion
-	// to Git before the repository is stored by Gitea.
+	// Mercurial requests a native Mercurial repository. Set MercurialToGit to
+	// explicitly convert the source into a Git repository instead.
 	Mercurial       bool `json:"mercurial,omitempty"`
+	MercurialToGit  bool `json:"mercurial_to_git,omitempty"`
 	Wiki            bool
 	Issues          bool
 	Milestones      bool

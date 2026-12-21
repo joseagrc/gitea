@@ -155,6 +155,7 @@ func Migrate(ctx *context.APIContext) {
 		PullRequests:   form.PullRequests,
 		Releases:       form.Releases,
 		Mercurial:      form.Mercurial,
+		MercurialToGit: form.MercurialToGit,
 		GitServiceType: gitServiceType,
 		MirrorInterval: form.MirrorInterval,
 	}
@@ -178,6 +179,7 @@ func Migrate(ctx *context.APIContext) {
 		GitServiceType: gitServiceType,
 		IsPrivate:      opts.Private || setting.Repository.ForcePrivate,
 		IsMirror:       opts.Mirror,
+		Backend:        util.Iif(opts.Mercurial && !opts.MercurialToGit, repo_model.RepositoryBackendMercurial, repo_model.RepositoryBackendGit),
 	}, false)
 	if err != nil {
 		handleMigrateError(ctx, repoOwner, err)

@@ -190,6 +190,7 @@ func MigratePost(ctx *context.Context) {
 		PullRequests:   form.PullRequests,
 		Releases:       form.Releases,
 		Mercurial:      form.Mercurial,
+		MercurialToGit: form.MercurialToGit,
 	}
 	if opts.Mirror {
 		opts.Issues = false

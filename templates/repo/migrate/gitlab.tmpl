@@ -25,6 +25,13 @@
 					</div>
 					<span class="help">{{ctx.Locale.Tr "repo.migrate.gitlab_mercurial_desc"}}</span>
 				</div>
+				<div class="inline field">
+					<div class="ui checkbox">
+						<input name="mercurial_to_git" type="checkbox">
+						<label>{{ctx.Locale.Tr "repo.migrate.gitlab_mercurial_to_git"}}</label>
+					</div>
+					<span class="help">{{ctx.Locale.Tr "repo.migrate.gitlab_mercurial_to_git_desc"}}</span>
+				</div>
 
 				{{template "repo/migrate/common-options" .}}
 

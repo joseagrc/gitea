@@ -163,8 +163,8 @@ func (g *GitlabDownloader) LogString() string {
 
 // FormatCloneURL keeps the user supplied URL for Mercurial imports. Heptapod
 // exposes Mercurial repositories through the GitLab API, but its clone URL is
-// not a Git repository URL. The repository migration layer converts it before
-// invoking Git storage operations.
+// not a Git repository URL. The repository migration layer either keeps the
+// native Mercurial store or explicitly converts it to Git.
 func (g *GitlabDownloader) FormatCloneURL(opts base.MigrateOptions, remoteAddr string) (string, error) {
 	if opts.Mercurial {
 		return g.NullDownloader.FormatCloneURL(opts, opts.CloneAddr)

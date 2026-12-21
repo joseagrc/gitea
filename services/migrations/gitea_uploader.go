@@ -109,6 +109,7 @@ func (g *GiteaLocalUploader) CreateRepo(ctx context.Context, repo *base.Reposito
 			GitServiceType: opts.GitServiceType,
 			IsPrivate:      opts.Private || setting.Repository.ForcePrivate,
 			IsMirror:       opts.Mirror,
+			Backend:        util.Iif(opts.Mercurial && !opts.MercurialToGit, repo_model.RepositoryBackendMercurial, repo_model.RepositoryBackendGit),
 		}, false)
 	} else {
 		r, err = repo_model.GetRepositoryByID(ctx, opts.MigrateToRepoID)
@@ -135,12 +136,17 @@ func (g *GiteaLocalUploader) CreateRepo(ctx context.Context, repo *base.Reposito
 		Releases:       opts.Releases, // if didn't get releases, then sync them from tags
 		MirrorInterval: opts.MirrorInterval,
 		UseOwnerSSHKey: opts.UseOwnerSSHKey,
+		Mercurial:      opts.Mercurial,
+		MercurialToGit: opts.MercurialToGit,
 	}, getMigrationHTTPClient().Transport)
 
 	g.sameApp = strings.HasPrefix(repo.OriginalURL, setting.AppURL)
 	g.repo = r
 	if err != nil {
 		return err
+	}
+	if opts.Mercurial && !opts.MercurialToGit {
+		return repo_model.UpdateRepositoryColsNoAutoTime(ctx, g.repo, "backend")
 	}
 	g.gitRepo, err = git.OpenRepository(ctx, g.repo)
 	if err != nil {

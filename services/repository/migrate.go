@@ -74,8 +74,14 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 	repo *repo_model.Repository, opts migration.MigrateOptions,
 	httpTransport http.RoundTripper,
 ) (*repo_model.Repository, error) {
+	nativeMercurial := opts.Mercurial && !opts.MercurialToGit
 	if opts.Mercurial && opts.LFS {
 		return repo, errors.New("Mercurial imports do not support Git LFS")
+	}
+	if nativeMercurial {
+		repo.Backend = repo_model.RepositoryBackendMercurial
+	} else {
+		repo.Backend = repo_model.RepositoryBackendGit
 	}
 	if u.IsOrganization() {
 		t, err := organization.OrgFromUser(u).GetOwnerTeam(ctx)
@@ -101,10 +107,10 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 
 	cloneErr := error(nil)
 	if opts.Mercurial {
-		if opts.Mirror {
-			cloneErr = cloneMercurialMirror(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
-		} else {
+		if opts.MercurialToGit {
 			cloneErr = cloneMercurialRepo(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
+		} else {
+			cloneErr = cloneMercurialMirror(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
 		}
 	} else {
 		cloneErr = git.CloneExternalRepo(ctx, opts.CloneAddr, repo, git.CloneRepoOptions{
@@ -122,7 +128,7 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		return repo, fmt.Errorf("clone error: %w", cloneErr)
 	}
 
-	if !opts.Mercurial {
+	if !nativeMercurial {
 		if err := git.WriteCommitGraph(ctx, repo); err != nil {
 			return repo, err
 		}
@@ -140,19 +146,19 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		repo.Owner = u
 	}
 
-	if !opts.Mercurial {
+	if !nativeMercurial {
 		if err := updateGitRepoAfterCreate(ctx, repo); err != nil {
 			return nil, fmt.Errorf("updateGitRepoAfterCreate: %w", err)
 		}
 	}
-	if opts.Mercurial {
+	if nativeMercurial {
 		repo.IsEmpty = false
-		if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "is_empty"); err != nil {
+		if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "backend", "is_empty"); err != nil {
 			return repo, err
 		}
 	}
 
-	if !opts.Mercurial {
+	if !nativeMercurial {
 		gitRepo, err := git.OpenRepository(ctx, repo)
 		if err != nil {
 			return repo, fmt.Errorf("OpenRepository: %w", err)
@@ -251,17 +257,17 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 			}
 
 			repo.IsMirror = true
-			if err = repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "num_watches", "is_empty", "default_branch", "default_wiki_branch", "is_mirror"); err != nil {
+			if err = repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "backend", "num_watches", "is_empty", "default_branch", "default_wiki_branch", "is_mirror"); err != nil {
 				return nil, err
 			}
 
-			if !opts.Mercurial {
+			if !nativeMercurial {
 				if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
 					log.Error("Failed to update size for repository: %v", err)
 				}
 			}
 
-			if !opts.Mercurial {
+			if !nativeMercurial {
 				// this is necessary for sync local tags from remote
 				configName := fmt.Sprintf("remote.%s.fetch", mirrorModel.GetRemoteName())
 				stdout, _, err := gitcmd.NewCommand("config").
@@ -273,7 +279,7 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 				}
 			}
 		} else {
-			if !opts.Mercurial {
+			if !nativeMercurial {
 				if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
 					log.Error("Failed to update size for repository: %v", err)
 				}

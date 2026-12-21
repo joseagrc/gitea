@@ -198,6 +198,9 @@ func migrateRepository(ctx context.Context, downloader base.Downloader, uploader
 		return err
 	}
 	defer uploader.Close()
+	if opts.Mercurial && !opts.MercurialToGit {
+		return nil
+	}
 
 	if err := migrateRepositoryMetadata(ctx, downloader, uploader, opts, messenger); err != nil {
 		return err
