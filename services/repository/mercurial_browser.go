@@ -44,6 +44,7 @@ type MercurialBrowserData struct {
 	History       []MercurialBrowserRevision
 	Branches      []string
 	CurrentBranch string
+	Readme        string
 }
 
 const mercurialBrowserTimeout = 30 * time.Second
@@ -91,6 +92,18 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			return nil, fmt.Errorf("Mercurial path not found: %s", treePath)
 		}
 	}
+	if treePath == "" {
+		for _, file := range files {
+			base := strings.ToLower(path.Base(file))
+			if base != "readme" && base != "readme.md" && base != "readme.rst" {
+				continue
+			}
+			if readme, readmeErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "cat", "--rev", revision, "--", file); readmeErr == nil {
+				data.Readme = string(readme)
+			}
+			break
+		}
+	}
 
 	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", revision, "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
 	if err == nil {
@@ -99,7 +112,9 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			data.CurrentBranch = data.History[0].Branch
 		}
 	}
-	if branchOutput, branchErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "branches"); branchErr == nil {
+	// `hg branches` only lists open heads by default. Closed named branches are
+	// still part of the repository history and must remain selectable in the UI.
+	if branchOutput, branchErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "branches", "--closed"); branchErr == nil {
 		data.Branches = parseMercurialBranches(string(branchOutput))
 	}
 	return data, nil

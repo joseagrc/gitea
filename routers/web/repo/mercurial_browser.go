@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	repo_model "gitea.dev/models/repo"
+	"gitea.dev/modules/markup"
+	"gitea.dev/modules/markup/markdown"
 	"gitea.dev/services/context"
 	repo_service "gitea.dev/services/repository"
 )
@@ -38,6 +40,19 @@ func renderMercurialBrowser(ctx *context.Context) {
 	ctx.Data["BranchesCount"] = len(data.Branches)
 	ctx.Data["CommitsCount"] = len(data.History)
 	ctx.Data["NumTags"] = 0
+	ctx.Data["CloneButtonOriginLink"] = &repo_model.CloneLink{
+		SupportHTTPS: true,
+		SupportSSH:   true,
+		HTTPS:        strings.TrimSuffix(repo_model.ComposeHTTPSCloneURL(ctx, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git"),
+		SSH:          strings.TrimSuffix(repo_model.ComposeSSHCloneURI(ctx.Doer, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git"),
+	}
+	if data.Readme != "" {
+		readmeContent, renderErr := markdown.RenderString(markup.NewRenderContext(ctx), data.Readme)
+		if renderErr == nil {
+			ctx.Data["ReadmeExist"] = true
+			ctx.Data["MercurialReadmeContent"] = readmeContent
+		}
+	}
 	ctx.Data["MercurialBrowserCloneURL"] = strings.TrimSuffix(repo_model.ComposeHTTPSCloneURL(ctx, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
 	ctx.Data["MercurialBrowserSSHURL"] = strings.TrimSuffix(repo_model.ComposeSSHCloneURI(ctx.Doer, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
 	ctx.Data["MercurialBrowserLink"] = func(revision, treePath string) string {

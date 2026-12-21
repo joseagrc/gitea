@@ -19,8 +19,11 @@
 					<span class="breadcrumb"><a class="section" href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}">{{.Repository.Name}}</a><span class="breadcrumb-divider">/</span><span class="active section">{{.MercurialBrowser.Path}}</span></span>
 				{{end}}
 			</div>
+			<div class="repo-button-row-right">{{template "repo/clone_panel" .}}</div>
 		</div>
 
+		<div class="repo-grid-filelist-sidebar">
+		<div class="repo-home-filelist">
 		<div class="repo-view-content">
 			{{if .MercurialBrowser.File}}
 				<div class="file-view"><pre class="code-view" style="overflow:auto; white-space:pre-wrap">{{.MercurialBrowser.Content}}</pre></div>
@@ -32,6 +35,17 @@
 					{{else}}<div class="item muted">{{ctx.Locale.Tr "repo.mercurial.no_files"}}</div>{{end}}
 				</div>
 			{{end}}
+		</div>
+		{{if .MercurialReadmeContent}}
+			<div id="readme" class="repository.readme tw-mt-4">
+				<div class="ui segment markup">{{.MercurialReadmeContent}}</div>
+			</div>
+		{{end}}
+		</div>
+		<div class="repo-home-sidebar">
+			{{template "repo/home_sidebar_top" .}}
+			{{template "repo/home_sidebar_bottom" .}}
+		</div>
 		</div>
 	</div>
 </div>
