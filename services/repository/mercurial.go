@@ -1,0 +1,74 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"gitea.dev/models/repo"
+	"gitea.dev/modules/git"
+	"gitea.dev/modules/git/gitcmd"
+	"gitea.dev/modules/util"
+)
+
+// cloneMercurialRepo converts a Mercurial repository to a temporary bare Git
+// repository using the hg-git extension, then imports that Git repository with
+// the normal Gitea Git clone path.
+func cloneMercurialRepo(ctx context.Context, remoteURL string, repo *repo.Repository, timeout time.Duration, env []string) error {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return errors.New("Mercurial imports require the hg executable and the hg-git extension")
+	}
+
+	tmpDir, err := os.MkdirTemp("", "gitea-hg-import-")
+	if err != nil {
+		return fmt.Errorf("create Mercurial conversion directory: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	hgRepo := filepath.Join(tmpDir, "source")
+	gitRepo := filepath.Join(tmpDir, "converted.git")
+	if err := runMercurial(ctx, hg, env, timeout, "clone", "--noupdate", remoteURL, hgRepo); err != nil {
+		return fmt.Errorf("Mercurial clone failed: %w", err)
+	}
+	if _, _, err := gitcmd.NewCommand("init").AddOptionValues("--bare", gitRepo).RunStdString(ctx); err != nil {
+		return fmt.Errorf("initialize temporary Git repository: %w", err)
+	}
+
+	gitURL := (&url.URL{Scheme: "git+file", Path: gitRepo}).String()
+	if err := runMercurial(ctx, hg, env, timeout, "--cwd", hgRepo, "push", gitURL); err != nil {
+		return fmt.Errorf("Mercurial-to-Git conversion failed (hg-git is required): %w", err)
+	}
+	if err := git.CloneExternalRepo(ctx, gitRepo, repo, git.CloneRepoOptions{
+		Mirror:  true,
+		Quiet:   true,
+		Timeout: timeout,
+		Env:     env,
+	}); err != nil {
+		return fmt.Errorf("clone converted Git repository: %w", err)
+	}
+	return nil
+}
+
+func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {
+	cmdCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(cmdCtx, executable, args...)
+	cmd.Env = append(os.Environ(), env...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		if errors.Is(cmdCtx.Err(), context.DeadlineExceeded) {
+			return context.DeadlineExceeded
+		}
+		return util.SanitizeErrorCredentialURLs(fmt.Errorf("%w: %s", err, string(output)))
+	}
+	return nil
+}

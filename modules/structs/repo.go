@@ -445,6 +445,9 @@ type MigrateRepoOptions struct {
 	Issues         bool   `json:"issues"`
 	PullRequests   bool   `json:"pull_requests"`
 	Releases       bool   `json:"releases"`
+	// Mercurial converts a Mercurial source to Git during migration. It is
+	// currently intended for Mercurial projects hosted by Heptapod.
+	Mercurial      bool   `json:"mercurial"`
 	MirrorInterval string `json:"mirror_interval"`
 
 	AWSAccessKeyID     string `json:"aws_access_key_id"`
