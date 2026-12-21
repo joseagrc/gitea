@@ -21,14 +21,14 @@ type MigrateOptions struct {
 	// required: true
 	UID int `json:"uid" binding:"Required"`
 	// required: true
-	RepoName        string `json:"repo_name" binding:"Required"`
-	Mirror          bool   `json:"mirror"`
-	LFS             bool   `json:"lfs"`
-	LFSEndpoint     string `json:"lfs_endpoint"`
-	Private         bool   `json:"private"`
-	Description     string `json:"description"`
-	OriginalURL     string
-	GitServiceType  structs.GitServiceType
+	RepoName       string `json:"repo_name" binding:"Required"`
+	Mirror         bool   `json:"mirror"`
+	LFS            bool   `json:"lfs"`
+	LFSEndpoint    string `json:"lfs_endpoint"`
+	Private        bool   `json:"private"`
+	Description    string `json:"description"`
+	OriginalURL    string
+	GitServiceType structs.GitServiceType
 	// Mercurial requests an import from a Mercurial repository and conversion
 	// to Git before the repository is stored by Gitea.
 	Mercurial       bool `json:"mercurial,omitempty"`
