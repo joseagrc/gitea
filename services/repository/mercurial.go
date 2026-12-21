@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"gitea.dev/models/repo"
@@ -80,12 +81,48 @@ func SyncMercurialMirror(ctx context.Context, repository *repo.Repository, timeo
 func ConfigureMercurialPath(ctx context.Context, repository *repo.Repository, name, address string) error {
 	_ = ctx
 	hgrc := filepath.Join(gitrepo.RepoLocalPath(repository.CodeStorageRepo()), ".hg", "hgrc")
-	file, err := os.OpenFile(hgrc, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	content, err := os.ReadFile(hgrc)
 	if err != nil {
-		return fmt.Errorf("open Mercurial configuration: %w", err)
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("read Mercurial configuration: %w", err)
+		}
+		content = nil
 	}
-	defer file.Close()
-	if _, err := fmt.Fprintf(file, "\n[paths]\n%s = %s\n", name, address); err != nil {
+	lines := strings.Split(string(content), "\n")
+	pathSection := -1
+	pathEnd := len(lines)
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.EqualFold(trimmed, "[paths]") {
+			pathSection = i
+			continue
+		}
+		if pathSection >= 0 && i > pathSection && strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			pathEnd = i
+			break
+		}
+	}
+	pathLine := name + " = " + address
+	if pathSection < 0 {
+		if len(lines) > 0 && lines[len(lines)-1] != "" {
+			lines = append(lines, "")
+		}
+		lines = append(lines, "[paths]", pathLine)
+	} else {
+		found := false
+		for i := pathSection + 1; i < pathEnd; i++ {
+			key, _, ok := strings.Cut(lines[i], "=")
+			if ok && strings.TrimSpace(key) == name {
+				lines[i] = pathLine
+				found = true
+				break
+			}
+		}
+		if !found {
+			lines = append(lines[:pathEnd], append([]string{pathLine}, lines[pathEnd:]...)...)
+		}
+	}
+	if err := os.WriteFile(hgrc, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
 		return fmt.Errorf("write Mercurial path: %w", err)
 	}
 	return nil
