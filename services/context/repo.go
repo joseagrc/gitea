@@ -748,6 +748,9 @@ func repoAssignmentAutoRedirectNotReady(ctx *Context, data *repoAssignmentPrepar
 func repoAssignmentPrepareGitRepo(ctx *Context, data *repoAssignmentPrepareDataStruct) {
 	var err error
 	repo := data.repo
+	if repo.Backend == repo_model.RepositoryBackendMercurial {
+		return
+	}
 	if ctx.Repo.GitRepo != nil {
 		setting.PanicInDevOrTesting("ctx.Repo.GitRepo is already set")
 	}
@@ -774,6 +777,9 @@ func repoAssignmentPrepareGitRepo(ctx *Context, data *repoAssignmentPrepareDataS
 }
 
 func repoAssignmentPrepareBranches(ctx *Context, data *repoAssignmentPrepareDataStruct) {
+	if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial {
+		return
+	}
 	if data.repo.IsEmpty {
 		return
 	}
@@ -802,6 +808,9 @@ func repoAssignmentPrepareBranches(ctx *Context, data *repoAssignmentPrepareData
 
 func repoAssignmentPreparePullRequests(ctx *Context, data *repoAssignmentPrepareDataStruct) {
 	repo := data.repo
+	if repo.Backend == repo_model.RepositoryBackendMercurial {
+		return
+	}
 	if repo.IsEmpty {
 		return
 	}
@@ -975,6 +984,9 @@ func repoRefFullName(typ git.RefType, shortName string) git.RefName {
 
 func RepoRefByDefaultBranch() func(*Context) {
 	return func(ctx *Context) {
+		if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial {
+			return
+		}
 		ctx.Repo.RefFullName = git.RefNameFromBranch(ctx.Repo.Repository.DefaultBranch)
 		ctx.Repo.BranchName = ctx.Repo.Repository.DefaultBranch
 		ctx.Repo.Commit, _ = ctx.Repo.GitRepo.GetBranchCommit(ctx, ctx.Repo.BranchName)
@@ -989,6 +1001,9 @@ func RepoRefByDefaultBranch() func(*Context) {
 // of repository reference
 func RepoRefByType(detectRefType git.RefType) func(*Context) {
 	return func(ctx *Context) {
+		if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial && ctx.Req.URL.Query().Get("cmd") != "" {
+			return
+		}
 		var err error
 		refType := detectRefType
 		if ctx.Repo.Repository.IsBeingCreated() || ctx.Repo.Repository.IsBroken() {
