@@ -40,7 +40,7 @@ Checks: Mercurial browser handler tests with temporary repositories, package com
 - T3 (S3): Implement Mercurial backend adapters for repository operations and mirrors. Route: inline/delegated after map. Status: complete. Commit: 1220e46, baafb54, caf91ef.
 - T4 (S4): Integrate web/API/import flows and preserve Git path. Route: inline after T2/T3. Status: complete. Commit: f136753, acb4142.
 - T5 (S5): Add tests, docs, Docker/runtime support, and PR readiness checks. Route: inline/delegated verification. Status: complete for the authorized homelab rollout; PR review remains a human delivery decision. Commit: 57a01f0, 03477f0, 9f7aff1, f31f215, acb4142, pending-doc.
-- T6 (S6): Add native Mercurial web file tree, file view, and revision history. Route: inline after focused mapping. Status: complete. Commit: 9011ada, e9f1cce.
+- T6 (S6): Add native Mercurial web file tree, file view, and revision history. Route: inline after focused mapping. Status: complete. Commit: 9011ada, e9f1cce, cd79909.
 
 ## Log
 L1: "quiero soporte total mercurial que sean repositorios o git o repositorios mercurial y que tengan total compatibilidad con cada uno, tanto para importarlos, mirror o lo que sea y toma en cuenta que puede ser una mejora que puede hacerse a partir de https://github.com/joseagrc/gitea/tree/main para que pueda hacerse un PR con esa mejora y puedes incluir todo el código de mejora en una unica rama donde diga soporte mercurial completo sin dañar lo que ya el código actual maneja con el protocolo git"
@@ -60,3 +60,5 @@ L14: Built and pushed the amd64 image `joseagrc/gitea:mercurial-native-acb4142-a
 L15: User reported that native Mercurial repositories showed only clone instructions. Investigation confirmed this was an intentional landing-page limitation in `templates/repo/mercurial.tmpl`; T6 adds the missing native web browser without changing Git routes.
 
 L16: Added native Mercurial web browsing with manifest-based tree listing, hg cat file views, revision history, path traversal protection, and unchanged Git routing. Fixed Mercurial manifest parsing to use default line output because the `{file}` template keyword is empty on supported hg versions. Built and pushed `joseagrc/gitea:mercurial-native-browser-e9f1cce` (digest `sha256:3c77080e90026c848f02edf3759e8fc2b3921e32785b883374679c6b3e836734`), deployed the compose-managed homelab container, and verified the authenticated live page lists directories/files and revision history.
+
+L17: Reworked the native Mercurial page to use Gitea's repository header, navigation, summary counters, branch dropdown, file icons, and compact Mercurial badge. Removed the large native-Mercurial information panel. Built and deployed `joseagrc/gitea:mercurial-native-ui-cd79909` (digest `sha256:abe6e5d706e5760e247c09b70dff6557f09d9837ef0b5cab0debfaf5dabe9658`); live Chrome verification shows the Mercurial badge, default branch, 4 branches, file tree, and revision history.
