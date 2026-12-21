@@ -133,10 +133,6 @@ func MigratePost(ctx *context.Context) {
 		ctx.HTTPError(http.StatusBadRequest, "MigratePost: the site administrator has disabled creation of new mirrors")
 		return
 	}
-	if form.Mercurial && form.Mirror {
-		ctx.JSONError(ctx.Tr("repo.migrate.mercurial_mirror_unsupported"))
-		return
-	}
 	if form.Mercurial && form.LFS {
 		ctx.JSONError(ctx.Tr("repo.migrate.mercurial_lfs_unsupported"))
 		return

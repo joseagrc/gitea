@@ -74,9 +74,6 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 	repo *repo_model.Repository, opts migration.MigrateOptions,
 	httpTransport http.RoundTripper,
 ) (*repo_model.Repository, error) {
-	if opts.Mercurial && opts.Mirror {
-		return repo, errors.New("Mercurial imports cannot be configured as pull mirrors")
-	}
 	if opts.Mercurial && opts.LFS {
 		return repo, errors.New("Mercurial imports do not support Git LFS")
 	}
@@ -104,7 +101,11 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 
 	cloneErr := error(nil)
 	if opts.Mercurial {
-		cloneErr = cloneMercurialRepo(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
+		if opts.Mirror {
+			cloneErr = cloneMercurialMirror(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
+		} else {
+			cloneErr = cloneMercurialRepo(ctx, opts.CloneAddr, repo, migrateTimeout, envs)
+		}
 	} else {
 		cloneErr = git.CloneExternalRepo(ctx, opts.CloneAddr, repo, git.CloneRepoOptions{
 			Mirror:        true,
@@ -121,8 +122,10 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		return repo, fmt.Errorf("clone error: %w", cloneErr)
 	}
 
-	if err := git.WriteCommitGraph(ctx, repo); err != nil {
-		return repo, err
+	if !opts.Mercurial {
+		if err := git.WriteCommitGraph(ctx, repo); err != nil {
+			return repo, err
+		}
 	}
 
 	if opts.Wiki {
@@ -137,61 +140,72 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 		repo.Owner = u
 	}
 
-	if err := updateGitRepoAfterCreate(ctx, repo); err != nil {
-		return nil, fmt.Errorf("updateGitRepoAfterCreate: %w", err)
+	if !opts.Mercurial {
+		if err := updateGitRepoAfterCreate(ctx, repo); err != nil {
+			return nil, fmt.Errorf("updateGitRepoAfterCreate: %w", err)
+		}
+	}
+	if opts.Mercurial {
+		repo.IsEmpty = false
+		if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, repo, "is_empty"); err != nil {
+			return repo, err
+		}
 	}
 
-	gitRepo, err := git.OpenRepository(ctx, repo)
-	if err != nil {
-		return repo, fmt.Errorf("OpenRepository: %w", err)
-	}
-	defer gitRepo.Close()
+	if !opts.Mercurial {
+		gitRepo, err := git.OpenRepository(ctx, repo)
+		if err != nil {
+			return repo, fmt.Errorf("OpenRepository: %w", err)
+		}
+		defer gitRepo.Close()
 
-	repo.IsEmpty, err = gitRepo.IsEmpty(ctx)
-	if err != nil {
-		return repo, fmt.Errorf("git.IsEmpty: %w", err)
-	}
+		repo.IsEmpty, err = gitRepo.IsEmpty(ctx)
+		if err != nil {
+			return repo, fmt.Errorf("git.IsEmpty: %w", err)
+		}
 
-	if !repo.IsEmpty {
-		if len(repo.DefaultBranch) == 0 {
-			// Try to get HEAD branch and set it as default branch.
-			headBranchName, err := git.GetDefaultBranch(ctx, repo)
-			if err != nil {
-				return repo, fmt.Errorf("GetHEADBranch: %w", err)
+		if !repo.IsEmpty {
+			if len(repo.DefaultBranch) == 0 {
+				// Try to get HEAD branch and set it as default branch.
+				headBranchName, err := git.GetDefaultBranch(ctx, repo)
+				if err != nil {
+					return repo, fmt.Errorf("GetHEADBranch: %w", err)
+				}
+				if headBranchName != "" {
+					repo.DefaultBranch = headBranchName
+				}
 			}
-			if headBranchName != "" {
-				repo.DefaultBranch = headBranchName
+
+			if _, _, err := repo_module.SyncRepoBranchesWithRepo(ctx, repo, gitRepo, u.ID); err != nil {
+				return repo, fmt.Errorf("SyncRepoBranchesWithRepo: %w", err)
+			}
+
+			// if releases migration are not requested, we will sync all tags here
+			// otherwise, the releases sync will be done out of this function
+			if !opts.Releases {
+				repo.IsMirror = opts.Mirror
+				if _, err = repo_module.SyncReleasesWithTags(ctx, repo, gitRepo); err != nil {
+					log.Error("Failed to synchronize tags to releases for repository: %v", err)
+				}
+			}
+
+			if opts.LFS {
+				lfsClient, err := lfs.NewClientFromEndpoint(opts.CloneAddr, opts.LFSEndpoint, httpTransport)
+				if err != nil {
+					return repo, fmt.Errorf("NewClientFromEndpoint: %w", err)
+				}
+				if err = repo_module.StoreMissingLfsObjectsInRepository(ctx, repo, gitRepo, lfsClient); err != nil {
+					log.Error("Failed to store missing LFS objects for repository: %v", err)
+					return repo, fmt.Errorf("StoreMissingLfsObjectsInRepository: %w", err)
+				}
+			}
+
+			// Update repo license
+			if err := AddRepoToLicenseUpdaterQueue(&LicenseUpdaterOptions{RepoID: repo.ID}); err != nil {
+				log.Error("Failed to add repo to license updater queue: %v", err)
 			}
 		}
 
-		if _, _, err := repo_module.SyncRepoBranchesWithRepo(ctx, repo, gitRepo, u.ID); err != nil {
-			return repo, fmt.Errorf("SyncRepoBranchesWithRepo: %w", err)
-		}
-
-		// if releases migration are not requested, we will sync all tags here
-		// otherwise, the releases sync will be done out of this function
-		if !opts.Releases {
-			repo.IsMirror = opts.Mirror
-			if _, err = repo_module.SyncReleasesWithTags(ctx, repo, gitRepo); err != nil {
-				log.Error("Failed to synchronize tags to releases for repository: %v", err)
-			}
-		}
-
-		if opts.LFS {
-			lfsClient, err := lfs.NewClientFromEndpoint(opts.CloneAddr, opts.LFSEndpoint, httpTransport)
-			if err != nil {
-				return repo, fmt.Errorf("NewClientFromEndpoint: %w", err)
-			}
-			if err = repo_module.StoreMissingLfsObjectsInRepository(ctx, repo, gitRepo, lfsClient); err != nil {
-				log.Error("Failed to store missing LFS objects for repository: %v", err)
-				return repo, fmt.Errorf("StoreMissingLfsObjectsInRepository: %w", err)
-			}
-		}
-
-		// Update repo license
-		if err := AddRepoToLicenseUpdaterQueue(&LicenseUpdaterOptions{RepoID: repo.ID}); err != nil {
-			log.Error("Failed to add repo to license updater queue: %v", err)
-		}
 	}
 
 	return db.WithTx2(ctx, func(ctx context.Context) (*repo_model.Repository, error) {
@@ -241,25 +255,31 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 				return nil, err
 			}
 
-			if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
-				log.Error("Failed to update size for repository: %v", err)
+			if !opts.Mercurial {
+				if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
+					log.Error("Failed to update size for repository: %v", err)
+				}
 			}
 
-			// this is necessary for sync local tags from remote
-			configName := fmt.Sprintf("remote.%s.fetch", mirrorModel.GetRemoteName())
-			stdout, _, err := gitcmd.NewCommand("config").
-				AddOptionValues("--add", configName, `+refs/tags/*:refs/tags/*`).
-				WithRepo(repo).RunStdString(ctx)
-			if err != nil {
-				log.Error("MigrateRepositoryGitData(git config --add <remote> +refs/tags/*:refs/tags/*) in %v: Stdout: %s\nError: %v", repo, stdout, err)
-				return repo, fmt.Errorf("error in MigrateRepositoryGitData(git config --add <remote> +refs/tags/*:refs/tags/*): %w", err)
+			if !opts.Mercurial {
+				// this is necessary for sync local tags from remote
+				configName := fmt.Sprintf("remote.%s.fetch", mirrorModel.GetRemoteName())
+				stdout, _, err := gitcmd.NewCommand("config").
+					AddOptionValues("--add", configName, `+refs/tags/*:refs/tags/*`).
+					WithRepo(repo).RunStdString(ctx)
+				if err != nil {
+					log.Error("MigrateRepositoryGitData(git config --add <remote> +refs/tags/*:refs/tags/*) in %v: Stdout: %s\nError: %v", repo, stdout, err)
+					return repo, fmt.Errorf("error in MigrateRepositoryGitData(git config --add <remote> +refs/tags/*:refs/tags/*): %w", err)
+				}
 			}
 		} else {
-			if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
-				log.Error("Failed to update size for repository: %v", err)
-			}
-			if repo, err = CleanUpMigrateInfo(ctx, repo); err != nil {
-				return nil, err
+			if !opts.Mercurial {
+				if err = repo_module.UpdateRepoSize(ctx, repo); err != nil {
+					log.Error("Failed to update size for repository: %v", err)
+				}
+				if repo, err = CleanUpMigrateInfo(ctx, repo); err != nil {
+					return nil, err
+				}
 			}
 		}
 

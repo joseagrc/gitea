@@ -32,6 +32,24 @@ import (
 
 // UpdateAddress writes new address to Git repository and database
 func UpdateAddress(ctx context.Context, doer *user_model.User, m *repo_model.Mirror, addr string) error {
+	if m.Repo.Backend == repo_model.RepositoryBackendMercurial {
+		remoteAddress, err := util.SanitizeURL(addr)
+		if err != nil {
+			return err
+		}
+		if err := migrations.IsMigrateURLAllowed(remoteAddress); err != nil {
+			return err
+		}
+		if err := repo_service.ConfigureMercurialPath(ctx, m.Repo, "default", addr); err != nil {
+			return err
+		}
+		m.RemoteAddress = remoteAddress
+		m.Repo.OriginalURL = remoteAddress
+		if err := repo_model.UpdateMirror(ctx, m); err != nil {
+			return err
+		}
+		return repo_model.UpdateRepositoryColsNoAutoTime(ctx, m.Repo, "original_url")
+	}
 	u, err := giturl.ParseGitURL(addr)
 	if err != nil {
 		return fmt.Errorf("invalid addr: %v", err)
@@ -333,6 +351,9 @@ func SyncPullMirror(ctx context.Context, repoID int64) bool {
 
 	ctx, _, finished := process.GetManager().AddContext(ctx, fmt.Sprintf("Syncing Mirror %s/%s", m.Repo.OwnerName, m.Repo.Name))
 	defer finished()
+	if m.Repo.Backend == repo_model.RepositoryBackendMercurial {
+		return syncMercurialPullMirror(ctx, m)
+	}
 
 	log.Trace("SyncMirrors [repo: %-v]: Running Sync", m.Repo)
 	results, ok := runSync(ctx, m)
@@ -441,6 +462,46 @@ func SyncPullMirror(ctx context.Context, repoID int64) bool {
 
 	log.Trace("SyncMirrors [repo: %-v]: Successfully updated", m.Repo)
 
+	return true
+}
+
+func syncMercurialPullMirror(ctx context.Context, m *repo_model.Mirror) bool {
+	if err := migrations.IsMigrateURLAllowed(m.RemoteAddress); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: remote URL is not allowed: %v", m.Repo, err)
+		_ = repo_model.TouchMirror(ctx, m)
+		return false
+	}
+	timeout := time.Duration(setting.Git.Timeout.Mirror) * time.Second
+	envs, cleanup, err := repo_service.ManagedSSHEnv(ctx, m.Repo, m.UseOwnerSSHKey, m.RemoteAddress)
+	if err != nil {
+		log.Error("SyncMirrors [repo: %-v]: managed SSH key: %v", m.Repo, err)
+		_ = repo_model.TouchMirror(ctx, m)
+		return false
+	}
+	defer cleanup()
+	if err := repo_service.SyncMercurialMirror(ctx, m.Repo, timeout, envs); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: Mercurial pull failed: %v", m.Repo, err)
+		_ = repo_model.TouchMirror(ctx, m)
+		return false
+	}
+	m.Repo.IsEmpty = false
+	if err := repo_model.UpdateRepositoryColsNoAutoTime(ctx, m.Repo, "is_empty"); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: failed to update repository state: %v", m.Repo, err)
+		return false
+	}
+	m.UpdatedUnix = timeutil.TimeStampNow()
+	m.ScheduleNextUpdate()
+	m.LastSyncUnix = m.UpdatedUnix
+	if err := repo_model.UpdateMirrorSyncStatus(ctx, m); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: failed to update Mercurial mirror status: %v", m.Repo, err)
+		return false
+	}
+	if err := repo_model.UpdateRepositoryUpdatedTime(ctx, m.RepoID, m.LastSyncUnix.AsTime()); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: failed to update repository timestamp: %v", m.Repo, err)
+	}
+	if err := repo_service.AddRepoToLicenseUpdaterQueue(&repo_service.LicenseUpdaterOptions{RepoID: m.Repo.ID}); err != nil {
+		log.Error("SyncMirrors [repo: %-v]: failed to queue license update: %v", m.Repo, err)
+	}
 	return true
 }
 

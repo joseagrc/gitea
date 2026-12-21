@@ -16,6 +16,7 @@ import (
 	"gitea.dev/models/repo"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/git/gitcmd"
+	"gitea.dev/modules/git/gitrepo"
 	"gitea.dev/modules/util"
 )
 
@@ -56,6 +57,47 @@ func cloneMercurialRepo(ctx context.Context, remoteURL string, repo *repo.Reposi
 		return fmt.Errorf("clone converted Git repository: %w", err)
 	}
 	return nil
+}
+
+func cloneMercurialMirror(ctx context.Context, remoteURL string, repo *repo.Repository, timeout time.Duration, env []string) error {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return errors.New("Mercurial mirrors require the hg executable")
+	}
+	return runMercurial(ctx, hg, env, timeout, "clone", remoteURL, gitrepo.RepoLocalPath(repo.CodeStorageRepo()))
+}
+
+// SyncMercurialMirror updates a native Mercurial pull mirror in place.
+func SyncMercurialMirror(ctx context.Context, repository *repo.Repository, timeout time.Duration, env []string) error {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return errors.New("Mercurial mirrors require the hg executable")
+	}
+	return runMercurial(ctx, hg, env, timeout, "--cwd", gitrepo.RepoLocalPath(repository.CodeStorageRepo()), "pull", "--update")
+}
+
+// ConfigureMercurialPath adds or updates a named path used by a native push mirror.
+func ConfigureMercurialPath(ctx context.Context, repository *repo.Repository, name, address string) error {
+	_ = ctx
+	hgrc := filepath.Join(gitrepo.RepoLocalPath(repository.CodeStorageRepo()), ".hg", "hgrc")
+	file, err := os.OpenFile(hgrc, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		return fmt.Errorf("open Mercurial configuration: %w", err)
+	}
+	defer file.Close()
+	if _, err := fmt.Fprintf(file, "\n[paths]\n%s = %s\n", name, address); err != nil {
+		return fmt.Errorf("write Mercurial path: %w", err)
+	}
+	return nil
+}
+
+// PushMercurialMirror pushes all native Mercurial changes to a configured path.
+func PushMercurialMirror(ctx context.Context, repository *repo.Repository, remoteName string, timeout time.Duration, env []string) error {
+	hg, err := exec.LookPath("hg")
+	if err != nil {
+		return errors.New("Mercurial mirrors require the hg executable")
+	}
+	return runMercurial(ctx, hg, env, timeout, "--cwd", gitrepo.RepoLocalPath(repository.CodeStorageRepo()), "push", remoteName)
 }
 
 func initMercurialRepository(ctx context.Context, repoPath string) error {

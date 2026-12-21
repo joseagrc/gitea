@@ -75,6 +75,9 @@ func addPushMirrorRemote(ctx context.Context, m *repo_model.PushMirror, addr str
 			}
 		}
 	}()
+	if m.Repo.Backend == repo_model.RepositoryBackendMercurial {
+		return repo_service.ConfigureMercurialPath(ctx, m.Repo, m.RemoteName, addr)
+	}
 	addRemoteAndConfig := func(storageRepo git.RepositoryFacade, addr string) error {
 		if err := git.ManagedRemoteAdd(ctx, storageRepo, m.RemoteName, addr, git.RemoteOptionMirrorPush); err != nil {
 			return err
@@ -109,6 +112,9 @@ func addPushMirrorRemote(ctx context.Context, m *repo_model.PushMirror, addr str
 // RemovePushMirrorRemote removes the push mirror remote.
 func RemovePushMirrorRemote(ctx context.Context, m *repo_model.PushMirror) error {
 	_ = m.GetRepository(ctx)
+	if m.Repo.Backend == repo_model.RepositoryBackendMercurial {
+		return nil
+	}
 	if err := git.ManagedRemoteRemove(ctx, m.Repo, m.RemoteName); err != nil && !git.IsRemoteNotExistError(err) {
 		return err
 	}
@@ -190,6 +196,14 @@ func SyncPushMirror(ctx context.Context, mirrorID int64) bool {
 
 func runPushSync(ctx context.Context, m *repo_model.PushMirror) error {
 	timeout := time.Duration(setting.Git.Timeout.Mirror) * time.Second
+	if m.Repo.Backend == repo_model.RepositoryBackendMercurial {
+		envs, cleanup, err := repo_service.ManagedSSHEnv(ctx, m.Repo, m.UseOwnerSSHKey, m.RemoteAddress)
+		if err != nil {
+			return fmt.Errorf("managed SSH key: %w", err)
+		}
+		defer cleanup()
+		return repo_service.PushMercurialMirror(ctx, m.Repo, m.RemoteName, timeout, envs)
+	}
 
 	performPush := func(storageRepo gitrepo.RepositoryFacade, excludeRefs []string) error {
 		remoteURL, err := git.ParseRemoteAddressURL(ctx, storageRepo, m.RemoteName)

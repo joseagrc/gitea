@@ -115,10 +115,6 @@ func Migrate(ctx *context.APIContext) {
 		ctx.APIError(http.StatusForbidden, "the site administrator has disabled the creation of new pull mirrors")
 		return
 	}
-	if form.Mercurial && form.Mirror {
-		ctx.APIError(http.StatusBadRequest, "Mercurial imports cannot be configured as pull mirrors")
-		return
-	}
 	if form.Mercurial && form.LFS {
 		ctx.APIError(http.StatusBadRequest, "Mercurial imports do not support Git LFS")
 		return
