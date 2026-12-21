@@ -71,7 +71,11 @@ func initMercurialRepository(ctx context.Context, repoPath string) error {
 }
 
 func runMercurial(ctx context.Context, executable string, env []string, timeout time.Duration, args ...string) error {
-	cmdCtx, cancel := context.WithTimeout(ctx, timeout)
+	cmdCtx := ctx
+	cancel := func() {}
+	if timeout > 0 {
+		cmdCtx, cancel = context.WithTimeout(ctx, timeout)
+	}
 	defer cancel()
 	cmd := exec.CommandContext(cmdCtx, executable, args...)
 	cmd.Env = append(os.Environ(), env...)
