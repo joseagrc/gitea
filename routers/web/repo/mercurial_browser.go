@@ -49,7 +49,6 @@ func renderMercurialBrowser(ctx *context.Context) {
 	if data.Readme != "" {
 		readmeContent, renderErr := markdown.RenderString(markup.NewRenderContext(ctx), data.Readme)
 		if renderErr == nil {
-			ctx.Data["ReadmeExist"] = true
 			ctx.Data["MercurialReadmeContent"] = readmeContent
 		}
 	}
