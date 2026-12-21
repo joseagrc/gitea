@@ -71,6 +71,7 @@ type Repository struct {
 	// the original repository if this repository is a fork, otherwise null
 	Parent              *Repository `json:"parent,omitempty"`
 	Mirror              bool        `json:"mirror"`
+	Backend             string      `json:"backend"`
 	Size                int         `json:"size"`
 	Language            string      `json:"language"`
 	LanguagesURL        string      `json:"languages_url"`

@@ -213,6 +213,7 @@ func innerToRepo(ctx context.Context, repo *repo_model.Repository, permissionInR
 		Fork:                            repo.IsFork,
 		Parent:                          parent,
 		Mirror:                          repo.IsMirror,
+		Backend:                         string(repo.Backend),
 		HTMLURL:                         repo.HTMLURL(ctx),
 		URL:                             repoAPIURL,
 		SSHURL:                          cloneLink.SSH,
