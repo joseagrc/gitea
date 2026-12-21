@@ -57,6 +57,14 @@
 					<span class="help">{{ctx.Locale.Tr "repo.visibility_description"}}</span>
 				</div>
 				<div class="inline field">
+					<label for="repo_backend">{{ctx.Locale.Tr "repo.backend"}}</label>
+					<select id="repo_backend" name="backend">
+						<option value="git" {{if or (not .backend) (eq .backend "git")}}selected{{end}}>Git</option>
+						<option value="mercurial" {{if eq .backend "mercurial"}}selected{{end}}>Mercurial</option>
+					</select>
+					<span class="help">{{ctx.Locale.Tr "repo.backend_helper"}}</span>
+				</div>
+				<div class="inline field">
 					<label for="description">{{ctx.Locale.Tr "repo.repo_desc"}}</label>
 					<textarea id="description" rows="2" name="description" placeholder="{{ctx.Locale.Tr "repo.repo_desc_helper"}}" maxlength="2048">{{.description}}</textarea>
 				</div>

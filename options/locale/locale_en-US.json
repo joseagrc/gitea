@@ -968,6 +968,8 @@
   "repo.template_helper": "Make repository a template",
   "repo.template_description": "Template repositories let users generate new repositories with the same directory structure, files, and optional settings.",
   "repo.visibility": "Visibility",
+	"repo.backend": "Version control",
+	"repo.backend_helper": "Choose Git or native Mercurial storage.",
   "repo.visibility_description": "Only the owner or the organization members if they have rights, will be able to see it.",
   "repo.visibility_helper": "Make repository private",
   "repo.visibility_helper_forced": "Your site administrator forces new repositories to be private.",

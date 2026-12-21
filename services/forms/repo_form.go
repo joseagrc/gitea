@@ -43,6 +43,7 @@ type CreateRepoForm struct {
 
 	ForkSingleBranch string `binding:"MaxSize(255)"`
 	ObjectFormatName string
+	Backend          string `binding:"In(,git,mercurial)"`
 }
 
 // MigrateRepoForm form for migrating repository
