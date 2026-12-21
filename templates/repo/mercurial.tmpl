@@ -1,0 +1,21 @@
+{{template "base/head" .}}
+<div role="main" aria-label="{{.Title}}" class="page-content repository">
+	<div class="ui container">
+		<h1 class="ui header">{{.Title}}</h1>
+		<div class="ui info message">
+			<div class="header">{{ctx.Locale.Tr "repo.mercurial.native_title"}}</div>
+			<p>{{ctx.Locale.Tr "repo.mercurial.native_description"}}</p>
+		</div>
+		<div class="ui segment">
+			<h2 class="ui header">{{ctx.Locale.Tr "repo.mercurial.clone_title"}}</h2>
+			<div class="field">
+				<label>HTTPS</label>
+				<code>{{.MercurialHTTPSCloneURL}}</code>
+			</div>
+			<div class="field">
+				<label>SSH</label>
+				<code>{{.MercurialSSHCloneURL}}</code>
+			</div>
+		</div>
+	</div>
+</div>

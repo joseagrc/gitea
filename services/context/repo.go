@@ -1001,7 +1001,7 @@ func RepoRefByDefaultBranch() func(*Context) {
 // of repository reference
 func RepoRefByType(detectRefType git.RefType) func(*Context) {
 	return func(ctx *Context) {
-		if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial && ctx.Req.URL.Query().Get("cmd") != "" {
+		if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial {
 			return
 		}
 		var err error

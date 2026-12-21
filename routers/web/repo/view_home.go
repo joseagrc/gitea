@@ -426,8 +426,15 @@ func prepareRepoViewContent(ctx *context.Context, refTypeNameSubURL string) {
 
 // Home render repository home page
 func Home(ctx *context.Context) {
-	if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial && ctx.Req.URL.Query().Get("cmd") != "" {
-		MercurialHTTP(ctx)
+	if ctx.Repo.Repository.Backend == repo_model.RepositoryBackendMercurial {
+		if ctx.Req.URL.Query().Get("cmd") != "" {
+			MercurialHTTP(ctx)
+			return
+		}
+		ctx.Data["Title"] = ctx.Repo.Repository.Owner.Name + "/" + ctx.Repo.Repository.Name
+		ctx.Data["MercurialHTTPSCloneURL"] = strings.TrimSuffix(repo_model.ComposeHTTPSCloneURL(ctx, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
+		ctx.Data["MercurialSSHCloneURL"] = strings.TrimSuffix(repo_model.ComposeSSHCloneURI(ctx.Doer, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
+		ctx.HTML(http.StatusOK, tplRepoMercurial)
 		return
 	}
 	if handleRepoHomeFeed(ctx) {
