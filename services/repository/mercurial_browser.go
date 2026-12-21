@@ -36,12 +36,14 @@ type MercurialBrowserRevision struct {
 
 // MercurialBrowserData is the read-only data needed by the native Mercurial page.
 type MercurialBrowserData struct {
-	Revision string
-	Path     string
-	Entries  []MercurialBrowserEntry
-	File     bool
-	Content  string
-	History  []MercurialBrowserRevision
+	Revision      string
+	Path          string
+	Entries       []MercurialBrowserEntry
+	File          bool
+	Content       string
+	History       []MercurialBrowserRevision
+	Branches      []string
+	CurrentBranch string
 }
 
 const mercurialBrowserTimeout = 30 * time.Second
@@ -93,6 +95,12 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 	logOutput, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", revision, "--limit", "20", "--template", "{rev}\\t{node}\\t{branch}\\t{author|person}\\t{date|isodate}\\t{desc|firstline}\\n")
 	if err == nil {
 		data.History = parseMercurialHistory(string(logOutput))
+		if len(data.History) > 0 {
+			data.CurrentBranch = data.History[0].Branch
+		}
+	}
+	if branchOutput, branchErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "branches"); branchErr == nil {
+		data.Branches = parseMercurialBranches(string(branchOutput))
 	}
 	return data, nil
 }
@@ -164,4 +172,22 @@ func parseMercurialHistory(output string) []MercurialBrowserRevision {
 		})
 	}
 	return revisions
+}
+
+func parseMercurialBranches(output string) []string {
+	seen := map[string]struct{}{}
+	var branches []string
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		if _, ok := seen[fields[0]]; ok {
+			continue
+		}
+		seen[fields[0]] = struct{}{}
+		branches = append(branches, fields[0])
+	}
+	sort.Strings(branches)
+	return branches
 }

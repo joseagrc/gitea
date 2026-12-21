@@ -32,7 +32,12 @@ func renderMercurialBrowser(ctx *context.Context) {
 		data.Revision = "tip"
 	}
 	ctx.Data["Title"] = ctx.Repo.Repository.Owner.Name + "/" + ctx.Repo.Repository.Name
+	ctx.Data["PageIsViewCode"] = true
+	ctx.Data["MercurialRepository"] = true
 	ctx.Data["MercurialBrowser"] = data
+	ctx.Data["BranchesCount"] = len(data.Branches)
+	ctx.Data["CommitsCount"] = len(data.History)
+	ctx.Data["NumTags"] = 0
 	ctx.Data["MercurialBrowserCloneURL"] = strings.TrimSuffix(repo_model.ComposeHTTPSCloneURL(ctx, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
 	ctx.Data["MercurialBrowserSSHURL"] = strings.TrimSuffix(repo_model.ComposeSSHCloneURI(ctx.Doer, ctx.Repo.Repository.Owner.Name, ctx.Repo.Repository.Name), ".git")
 	ctx.Data["MercurialBrowserLink"] = func(revision, treePath string) string {

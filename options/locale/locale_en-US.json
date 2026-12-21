@@ -971,6 +971,7 @@
 	"repo.backend": "Version control",
 	"repo.backend_helper": "Choose Git or native Mercurial storage.",
 	"repo.mercurial.native_title": "Native Mercurial repository",
+	"repo.mercurial.badge": "Mercurial",
 	"repo.mercurial.native_description": "This repository is stored as Mercurial. Use the Mercurial HTTP or SSH protocol to clone, pull, and push it.",
 	"repo.mercurial.clone_title": "Clone this repository",
 	"repo.mercurial.revision": "Revision",
