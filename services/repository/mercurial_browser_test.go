@@ -64,3 +64,38 @@ func TestGetMercurialBrowserData(t *testing.T) {
 	assert.True(t, file.File)
 	assert.Equal(t, "hello\n", file.Content)
 }
+
+func TestLanguageStatsFromSizesUsesBytePercentages(t *testing.T) {
+	stats := languageStatsFromSizes(map[string]int64{
+		"Go":         995,
+		"JavaScript": 5,
+	})
+
+	require.Len(t, stats, 2)
+	assert.Equal(t, int64(995), stats[0].Size)
+	assert.Equal(t, float32(99.5), stats[0].Percentage)
+	assert.Equal(t, float32(0.5), stats[1].Percentage)
+}
+
+func TestLanguageStatsFromSizesAggregatesOtherAndRounds(t *testing.T) {
+	stats := languageStatsFromSizes(map[string]int64{
+		"Go":         50,
+		"JavaScript": 20,
+		"Python":     10,
+		"HTML":       8,
+		"CSS":        7,
+		"Shell":      3,
+		"Lua":        2,
+	})
+
+	require.Len(t, stats, 6)
+	assert.Equal(t, "other", stats[5].Language)
+	var total float32
+	for _, stat := range stats {
+		total += stat.Percentage
+	}
+	assert.Equal(t, float32(100), total)
+	for _, stat := range stats {
+		assert.Equal(t, float32(int(stat.Percentage*10))/10, stat.Percentage)
+	}
+}

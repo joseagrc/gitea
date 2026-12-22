@@ -7,14 +7,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	repo_model "gitea.dev/models/repo"
+	"gitea.dev/modules/analyze"
 	"gitea.dev/modules/git/gitrepo"
 	"github.com/go-enry/go-enry/v2"
 )
@@ -104,7 +107,9 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			return nil, fmt.Errorf("Mercurial path not found: %s", treePath)
 		}
 	}
-	data.LanguageStats = mercurialLanguageStats(files)
+	if treePath == "" {
+		data.LanguageStats = mercurialLanguageStats(ctx, hg, repoPath, revision, files)
+	}
 	if treePath == "" {
 		for _, file := range files {
 			base := strings.ToLower(path.Base(file))
@@ -134,6 +139,7 @@ func GetMercurialBrowserData(ctx context.Context, repository *repo_model.Reposit
 			}
 		}
 	}
+	populateMercurialEntryHistory(ctx, hg, repoPath, revision, data.Entries)
 	if tipOutput, tipErr := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", "tip", "--template", "{rev}\\n"); tipErr == nil {
 		if tipRevision, parseErr := strconv.Atoi(strings.TrimSpace(string(tipOutput))); parseErr == nil && tipRevision >= 0 {
 			// Mercurial revisions are contiguous and zero-based.
@@ -256,28 +262,112 @@ func parseMercurialBranches(output string) []string {
 	return branches
 }
 
-func mercurialLanguageStats(files []string) repo_model.LanguageStatList {
-	counts := map[string]int{}
+func mercurialLanguageStats(ctx context.Context, hg, repoPath, revision string, files []string) repo_model.LanguageStatList {
+	tmpDir, err := os.MkdirTemp("", "gitea-hg-language-")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(tmpDir)
+	if _, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "archive", "--rev", revision, "--type", "files", tmpDir); err != nil {
+		return nil
+	}
+	sizes := map[string]int64{}
 	for _, file := range files {
-		language := enry.OtherLanguage
-		if detected, ok := enry.GetLanguageByExtension(file); ok {
-			language = detected
-		} else if detected, ok := enry.GetLanguageByFilename(file); ok {
-			language = detected
+		content, err := os.ReadFile(filepath.Join(tmpDir, filepath.FromSlash(file)))
+		if err != nil || len(content) == 0 {
+			continue
 		}
-		counts[language]++
+		language := analyze.GetCodeLanguage(file, content)
+		if language == "" {
+			language = enry.OtherLanguage
+		}
+		if group := enry.GetLanguageGroup(language); group != "" {
+			language = group
+		}
+		sizes[language] += int64(len(content))
 	}
-	stats := make(repo_model.LanguageStatList, 0, len(counts))
-	total := 0
-	for _, count := range counts {
-		total += count
+	return languageStatsFromSizes(sizes)
+}
+
+func languageStatsFromSizes(sizes map[string]int64) repo_model.LanguageStatList {
+	type languageSize struct {
+		language string
+		size     int64
 	}
-	for language, count := range counts {
-		stats = append(stats, &repo_model.LanguageStat{Language: language, Size: int64(count), Percentage: float32(count) * 100 / float32(total), Color: enry.GetColor(language)})
+	ordered := make([]languageSize, 0, len(sizes))
+	for language, size := range sizes {
+		ordered = append(ordered, languageSize{language: language, size: size})
 	}
-	sort.Slice(stats, func(i, j int) bool { return stats[i].Size > stats[j].Size })
-	if len(stats) > 5 {
-		stats = stats[:5]
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].size > ordered[j].size })
+	if len(ordered) > 5 {
+		other := int64(0)
+		for _, item := range ordered[5:] {
+			other += item.size
+		}
+		ordered = append(ordered[:5], languageSize{language: enry.OtherLanguage, size: other})
 	}
+	var total int64
+	for _, item := range ordered {
+		total += item.size
+	}
+	if total == 0 {
+		return nil
+	}
+	stats := make(repo_model.LanguageStatList, 0, len(ordered))
+	for _, item := range ordered {
+		stats = append(stats, &repo_model.LanguageStat{Language: item.language, Size: item.size, Percentage: float32(float64(item.size) * 100 / float64(total)), Color: enry.GetColor(item.language)})
+	}
+	roundMercurialPercentages(stats)
 	return stats
+}
+
+func roundMercurialPercentages(stats repo_model.LanguageStatList) {
+	var total int64
+	for _, stat := range stats {
+		total += stat.Size
+	}
+	if total == 0 {
+		return
+	}
+	remaining := 1000
+	for _, stat := range stats {
+		raw := float64(stat.Size) * 1000 / float64(total)
+		stat.Percentage = float32(raw)
+		remaining -= int(raw)
+	}
+	for remaining > 0 {
+		best := 0
+		bestFraction := float32(-1)
+		for i, stat := range stats {
+			fraction := stat.Percentage - float32(int(stat.Percentage))
+			if fraction > bestFraction {
+				best, bestFraction = i, fraction
+			}
+		}
+		stats[best].Percentage = float32(int(stats[best].Percentage) + 1)
+		remaining--
+	}
+	for _, stat := range stats {
+		stat.Percentage /= 10
+	}
+}
+
+func populateMercurialEntryHistory(ctx context.Context, hg, repoPath, revision string, entries []MercurialBrowserEntry) {
+	for i := range entries {
+		output, err := runMercurialOutput(ctx, hg, nil, mercurialBrowserTimeout, "--cwd", repoPath, "log", "--rev", revision, "--limit", "1", "--template", "{node}\\t{date|isodate}\\t{desc|firstline}\\n", "--", entries[i].Path)
+		if err != nil {
+			continue
+		}
+		fields := strings.SplitN(strings.TrimSpace(string(output)), "\t", 3)
+		if len(fields) != 3 {
+			continue
+		}
+		entries[i].CommitNode = fields[0]
+		entries[i].ShortNode = fields[0]
+		if len(entries[i].ShortNode) > 10 {
+			entries[i].ShortNode = entries[i].ShortNode[:10]
+		}
+		entries[i].CommitDate = fields[1]
+		entries[i].Commit = fields[2]
+	}
 }
