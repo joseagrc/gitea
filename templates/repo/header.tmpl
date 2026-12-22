@@ -79,7 +79,7 @@
 		</div>
 
 		{{/* next line, secondary info */}}
-		{{if and $.PullMirror (not $.MercurialRepository)}}
+		{{if $.PullMirror}}
 			<div class="secondary-info">
 				{{ctx.Locale.Tr "repo.mirror_from"}}
 				{{if $.PullMirror.IsSSHRemoteAddress}}
