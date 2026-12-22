@@ -338,26 +338,27 @@ func roundMercurialPercentages(stats repo_model.LanguageStatList) {
 	if total == 0 {
 		return
 	}
+	type roundedPercentage struct {
+		stat      *repo_model.LanguageStat
+		floor     int
+		remainder float64
+	}
+	rounded := make([]roundedPercentage, 0, len(stats))
 	remaining := 1000
 	for _, stat := range stats {
 		raw := float64(stat.Size) * 1000 / float64(total)
-		stat.Percentage = float32(raw)
-		remaining -= int(raw)
+		floor := int(raw)
+		rounded = append(rounded, roundedPercentage{stat: stat, floor: floor, remainder: raw - float64(floor)})
+		remaining -= floor
 	}
-	for remaining > 0 {
-		best := 0
-		bestFraction := float32(-1)
-		for i, stat := range stats {
-			fraction := stat.Percentage - float32(int(stat.Percentage))
-			if fraction > bestFraction {
-				best, bestFraction = i, fraction
-			}
+	sort.SliceStable(rounded, func(i, j int) bool {
+		return rounded[i].remainder > rounded[j].remainder
+	})
+	for i := range rounded {
+		if i < remaining {
+			rounded[i].floor++
 		}
-		stats[best].Percentage = float32(int(stats[best].Percentage) + 1)
-		remaining--
-	}
-	for _, stat := range stats {
-		stat.Percentage /= 10
+		rounded[i].stat.Percentage = float32(rounded[i].floor) / 10
 	}
 }
 

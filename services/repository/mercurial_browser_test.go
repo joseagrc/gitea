@@ -105,3 +105,24 @@ func TestLanguageStatsFromSizesAggregatesOtherAndRounds(t *testing.T) {
 		assert.Equal(t, float32(int(stat.Percentage*10))/10, stat.Percentage)
 	}
 }
+
+func TestLanguageStatsFromSizesRoundsEveryPercentageToOneDecimal(t *testing.T) {
+	stats := languageStatsFromSizes(map[string]int64{
+		"Go":         1,
+		"JavaScript": 1,
+		"Python":     1,
+	})
+
+	require.Len(t, stats, 3)
+	var total float32
+	var roundedUp int
+	for _, stat := range stats {
+		total += stat.Percentage
+		assert.Equal(t, float32(int(stat.Percentage*10))/10, stat.Percentage)
+		if stat.Percentage == float32(33.4) {
+			roundedUp++
+		}
+	}
+	assert.Equal(t, float32(100), total)
+	assert.Equal(t, 1, roundedUp)
+}
