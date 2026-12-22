@@ -1,3 +1,42 @@
+{{if .MercurialRepository}}
+{{$isTreePathRoot := not .MercurialBrowser.Path}}
+<div class="repo-view-content-data tw-hidden" data-document-title="{{ctx.RootData.Title}}" data-document-title-common="{{ctx.RootData.PageTitleCommon}}"></div>
+{{template "repo/sub_menu" .}}
+<div class="repo-button-row">
+	<div class="repo-button-row-left">
+		<div class="ui dropdown basic compact button" role="combobox" tabindex="0">
+			{{svg "octicon-git-branch" 16}} <strong>{{if .MercurialBrowser.CurrentBranch}}{{.MercurialBrowser.CurrentBranch}}{{else}}{{.MercurialBrowser.Revision}}{{end}}</strong> {{svg "octicon-triangle-down" 14 "dropdown icon"}}
+			<div class="menu">
+				{{range .MercurialBrowser.Branches}}
+					<a class="item{{if eq . $.MercurialBrowser.CurrentBranch}} active{{end}}" href="{{call $.MercurialBrowserLink . $.MercurialBrowser.Path}}">{{.}}</a>
+				{{end}}
+			</div>
+		</div>
+		<a id="new-pull-request" role="button" aria-label="{{ctx.Locale.Tr "repo.pulls.new"}}" class="ui compact basic button" href="{{.RepoLink}}/pulls">{{svg "octicon-git-pull-request"}}</a>
+		{{if not .MercurialBrowser.File}}
+		<span class="breadcrumb"><a class="section" href="{{call $.MercurialBrowserLink .MercurialBrowser.Revision ""}}" title="{{.Repository.Name}}">{{StringUtils.EllipsisString .Repository.Name 30}}</a>{{if .MercurialBrowser.Path}}<span class="breadcrumb-divider">/</span><span class="active section">{{.MercurialBrowser.Path}}</span>{{end}}</span>
+		{{end}}
+	</div>
+	<div class="repo-button-row-right">
+		{{if $isTreePathRoot}}{{template "repo/clone_panel" (dict "CloneButtonOriginLink" $.CloneButtonOriginLink "OpenWithEditorApps" $.OpenWithEditorApps "DownloadArchiveLinkPrefix" $.DownloadArchiveLinkPrefix)}}{{end}}
+	</div>
+</div>
+{{if .MercurialBrowser.File}}
+	<div class="file-header ui top attached header flex-left-right">
+		<div class="file-header-left tw-flex tw-items-center tw-py-2 tw-pr-4">{{svg "octicon-file" 16 "tw-mr-2"}}<strong>{{.MercurialBrowser.Path}}</strong></div>
+	</div>
+	<div class="ui bottom attached segment file-view-container"><div class="file-view plain-text"><pre>{{.MercurialBrowser.Content}}</pre></div></div>
+{{else}}
+	{{template "repo/view_list" .}}
+	{{if .MercurialReadmeContent}}
+		<div id="readme" class="repository.readme tw-mt-4">
+			<h4 class="file-header ui top attached header flex-left-right"><div class="file-header-left tw-flex tw-items-center tw-py-2 tw-pr-4">{{svg "octicon-book" 16 "tw-mr-2"}}<strong><a class="muted" href="#readme">{{.MercurialReadmePath}}</a></strong></div></h4>
+			<div class="ui bottom attached segment file-view-container"><div class="file-view markup">{{.MercurialReadmeContent}}</div></div>
+		</div>
+	{{end}}
+{{end}}
+{{else}}
+
 {{$isTreePathRoot := not .TreeNames}}
 
 <div class="repo-view-content-data tw-hidden" data-document-title="{{ctx.RootData.Title}}" data-document-title-common="{{ctx.RootData.PageTitleCommon}}"></div>
@@ -137,4 +176,5 @@
 	{{if and .ReadmeExist (or .RenderAsMarkup .IsPlainText)}}
 		{{template "repo/view_file" .}}
 	{{end}}
+{{end}}
 {{end}}

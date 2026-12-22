@@ -78,5 +78,16 @@ func renderMercurialBrowser(ctx *context.Context) {
 		}
 		return link
 	}
-	ctx.HTML(http.StatusOK, tplRepoMercurialBrowser)
+	// Render through the same repository home template used by Git repositories.
+	// The Mercurial branch in repo/view_content supplies the backend-specific data
+	// while preserving Gitea's native page shell, grid, sidebar, and CSS classes.
+	if data.Path == "" {
+		ctx.Data["TreeNames"] = nil
+	} else {
+		ctx.Data["TreeNames"] = strings.Split(data.Path, "/")
+	}
+	ctx.Data["TreePath"] = data.Path
+	ctx.Data["IsViewFile"] = data.File
+	ctx.Data["RefTypeNameSubURL"] = "branch/" + data.CurrentBranch
+	ctx.HTML(http.StatusOK, tplRepoHome)
 }
