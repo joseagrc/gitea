@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,6 +76,11 @@ func TestLanguageStatsFromSizesUsesBytePercentages(t *testing.T) {
 	assert.Equal(t, int64(995), stats[0].Size)
 	assert.Equal(t, float32(99.5), stats[0].Percentage)
 	assert.Equal(t, float32(0.5), stats[1].Percentage)
+}
+
+func TestParseMercurialDate(t *testing.T) {
+	parsed := parseMercurialDate("2025-02-03 04:05 +0000")
+	assert.Equal(t, time.Date(2025, 2, 3, 4, 5, 0, 0, time.UTC), parsed)
 }
 
 func TestLanguageStatsFromSizesAggregatesOtherAndRounds(t *testing.T) {

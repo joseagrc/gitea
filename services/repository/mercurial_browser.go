@@ -30,7 +30,7 @@ type MercurialBrowserEntry struct {
 	Commit     string
 	CommitNode string
 	ShortNode  string
-	CommitDate string
+	CommitDate time.Time
 }
 
 // MercurialBrowserRevision contains the small revision summary shown by the web browser.
@@ -40,7 +40,7 @@ type MercurialBrowserRevision struct {
 	ShortNode   string
 	Branch      string
 	Author      string
-	Date        string
+	Date        time.Time
 	Description string
 }
 
@@ -238,10 +238,19 @@ func parseMercurialHistory(output string) []MercurialBrowserRevision {
 			shortNode = shortNode[:10]
 		}
 		revisions = append(revisions, MercurialBrowserRevision{
-			Revision: fields[0], Node: node, ShortNode: shortNode, Branch: fields[2], Author: fields[3], Date: fields[4], Description: fields[5],
+			Revision: fields[0], Node: node, ShortNode: shortNode, Branch: fields[2], Author: fields[3], Date: parseMercurialDate(fields[4]), Description: fields[5],
 		})
 	}
 	return revisions
+}
+
+func parseMercurialDate(value string) time.Time {
+	for _, layout := range []string{"2006-01-02 15:04 -0700", time.RFC3339} {
+		if parsed, err := time.Parse(layout, strings.TrimSpace(value)); err == nil {
+			return parsed
+		}
+	}
+	return time.Time{}
 }
 
 func parseMercurialBranches(output string) []string {
@@ -367,7 +376,7 @@ func populateMercurialEntryHistory(ctx context.Context, hg, repoPath, revision s
 		if len(entries[i].ShortNode) > 10 {
 			entries[i].ShortNode = entries[i].ShortNode[:10]
 		}
-		entries[i].CommitDate = fields[1]
+		entries[i].CommitDate = parseMercurialDate(fields[1])
 		entries[i].Commit = fields[2]
 	}
 }
