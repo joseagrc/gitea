@@ -22,9 +22,12 @@ func renderMercurialBrowser(ctx *context.Context) {
 	treePath := ctx.Req.URL.Query().Get("path")
 	data, err := repo_service.GetMercurialBrowserData(ctx, ctx.Repo.Repository, revision, treePath)
 	if err != nil {
-		if strings.Contains(err.Error(), "invalid Mercurial path") || strings.Contains(err.Error(), "Mercurial path not found") || strings.Contains(err.Error(), "read Mercurial manifest") || strings.Contains(err.Error(), "read Mercurial file") {
+		if strings.Contains(err.Error(), "invalid Mercurial path") || strings.Contains(err.Error(), "Mercurial path not found") {
 			ctx.NotFound()
 		} else {
+			// Command failures are server-side errors, not missing repositories.
+			// Returning 404 here hid Mercurial process timeouts and permission
+			// failures from operators and made the repository appear absent.
 			ctx.ServerErrorAuto(err)
 		}
 		return
